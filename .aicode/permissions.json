@@ -30,7 +30,14 @@
             "terminal(if)",
             "terminal(then)",
             "terminal(sed)",
-            "terminal(fi)"
+            "terminal(fi)",
+            "Bash(for)",
+            "Bash(do)",
+            "Bash(true)",
+            "Bash(done)",
+            "Bash(df)",
+            "Bash(corepack)",
+            "Bash(git check-ignore)"
         ],
         "deny": []
     }

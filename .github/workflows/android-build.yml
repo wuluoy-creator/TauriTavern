@@ -1,0 +1,111 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android ARM64 debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      ANDROID_BUILD_TOOLS_VERSION: 36.0.0
+      ANDROID_NDK_VERSION: 29.0.14206865
+      APK_PATH: src-tauri/crates/tauritavern/gen/android/app/build/outputs/apk/arm64/debug/app-arm64-debug.apk
+      CARGO_INCREMENTAL: "0"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libclang-dev
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            src-tauri/crates/tauritavern/gen/android/**/*.gradle*
+            src-tauri/crates/tauritavern/gen/android/**/gradle-wrapper.properties
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-36 build-tools;${{ env.ANDROID_BUILD_TOOLS_VERSION }} ndk;${{ env.ANDROID_NDK_VERSION }}
+
+      - name: Set up Rust for Android ARM64
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Configure Android cross-compilation
+        run: |
+          ndk="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          llvm="$ndk/toolchains/llvm/prebuilt/linux-x86_64"
+          {
+            echo "NDK_HOME=$ndk"
+            echo "ANDROID_NDK_HOME=$ndk"
+            echo "AR_aarch64_linux_android=$llvm/bin/llvm-ar"
+            echo "CC_aarch64_linux_android=$llvm/bin/aarch64-linux-android26-clang"
+            echo "CXX_aarch64_linux_android=$llvm/bin/aarch64-linux-android26-clang++"
+            echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=--sysroot=$llvm/sysroot"
+          } >> "$GITHUB_ENV"
+
+      - name: Set up pnpm and Node.js
+        uses: pnpm/setup@v2
+        with:
+          runtime: node@22
+          cache: true
+          install: false
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare debug signing
+        working-directory: src-tauri/crates/tauritavern/gen/android
+        run: |
+          android_user_home="$RUNNER_TEMP/tauritavern-android"
+          keystore="$android_user_home/debug.keystore"
+          mkdir -p "$android_user_home"
+          keytool -genkeypair -noprompt -storetype JKS -keystore "$keystore" \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
+          echo "ANDROID_USER_HOME=$android_user_home" >> "$GITHUB_ENV"
+          # Gradle reads the release signing properties even for debug builds.
+          printf 'keyAlias=androiddebugkey\npassword=android\nstoreFile=%s\n' "$keystore" > keystore.properties
+
+      - name: Build APK
+        run: |
+          pnpm run android:build --ci --debug --apk --split-per-abi --target aarch64 \
+            --config '{"bundle":{"android":{"debugApplicationIdSuffix":".debug"}}}' -- --locked
+
+      - name: Verify APK
+        run: |
+          build_tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION"
+          "$build_tools/apksigner" verify --verbose "$APK_PATH"
+          package_name="$("$build_tools/aapt2" dump packagename "$APK_PATH")"
+          if [[ "$package_name" != "com.tauritavern.client.debug" ]]; then
+            echo "::error::Unexpected APK application ID: $package_name"
+            exit 1
+          fi
+          unzip -l "$APK_PATH" 'lib/arm64-v8a/libtauritavern_lib.so'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: TauriTavern-android-arm64-v8a-debug
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
