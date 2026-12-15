@@ -1,0 +1,37 @@
+{
+    "permissions": {
+        "allow": [
+            "Bash(cd)",
+            "Bash(git status)",
+            "Bash(node)",
+            "Bash(pnpm)",
+            "Bash(cargo)",
+            "Bash(command)",
+            "Bash(printf)",
+            "Bash(uname)",
+            "Bash(ls)",
+            "Bash(node_modules/.bin/playwright)",
+            "Bash(git diff)",
+            "Bash(rm -- src/scripts/tauritavern/agent/world-info-activation.js)",
+            "terminal(cd)",
+            "terminal(export)",
+            "terminal(pnpm run)",
+            "terminal(pnpm exec)",
+            "terminal(tail)",
+            "terminal(exit)",
+            "Bash(rg)",
+            "Bash(cut)",
+            "Bash(head)",
+            "Bash(find)",
+            "Bash(apt-cache)",
+            "terminal(node)",
+            "terminal(rg)",
+            "terminal(cut)",
+            "terminal(if)",
+            "terminal(then)",
+            "terminal(sed)",
+            "terminal(fi)"
+        ],
+        "deny": []
+    }
+}

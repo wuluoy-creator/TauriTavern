@@ -1,16 +1,14 @@
 // @ts-check
 
-import { subscribeFinalWorldInfoScans } from '../../adapters/st/world-info.js';
-
-/** @type {Set<(batch: any) => void>} */
+/** @type {Set<(batch: TauriTavernWorldInfoActivationBatch) => void>} */
 const subscribers = new Set();
 
-/** @type {any | null} */
+/** @type {TauriTavernWorldInfoActivationBatch | null} */
 let lastActivation = null;
-let installed = false;
 
 /**
  * @param {unknown} position
+ * @returns {TauriTavernWorldInfoActivationPosition | undefined}
  */
 function normalizePosition(position) {
     switch (Number(position)) {
@@ -54,9 +52,7 @@ function normalizeDisplayName(entry) {
     return String(entry?.uid ?? '').trim();
 }
 
-/**
- * @param {any} entry
- */
+/** @param {any} entry */
 function normalizeEntry(entry) {
     const position = normalizePosition(entry?.position);
     return {
@@ -64,56 +60,49 @@ function normalizeEntry(entry) {
         uid: typeof entry?.uid === 'number' ? entry.uid : String(entry?.uid ?? '').trim(),
         displayName: normalizeDisplayName(entry),
         constant: Boolean(entry?.constant),
+        content: String(entry?.content || ''),
         ...(position ? { position } : {}),
     };
 }
 
 /**
- * @param {any} payload
+ * Records the result of a completed scan and returns the full capture for prompt assembly.
+ * @param {string} trigger
+ * @param {ReadonlySet<any>} activatedEntries
+ * @param {boolean} isDryRun
  */
-function normalizeActivationBatch(payload) {
-    const entries = Array.from(payload?.activated?.entries?.values?.() ?? []).map(normalizeEntry);
-    return {
-        timestampMs: Date.now(),
-        trigger: String(payload?.trigger || 'normal').trim() || 'normal',
-        entries,
-    };
-}
-
-/**
- * @param {any} batch
- */
-function publish(batch) {
-    lastActivation = batch;
-    for (const handler of subscribers) {
-        handler(batch);
+export function completeWorldInfoActivation(trigger, activatedEntries, isDryRun) {
+    const timestampMs = Date.now();
+    trigger = String(trigger || 'normal').trim() || 'normal';
+    const entries = Array.from(activatedEntries, normalizeEntry);
+    if (!isDryRun) {
+        const summary = {
+            timestampMs,
+            trigger,
+            entries: entries.map(({ content, ...entry }) => entry),
+        };
+        lastActivation = summary;
+        for (const handler of subscribers) {
+            try {
+                handler(summary);
+            } catch (error) {
+                console.error('World Info activation subscriber failed', error);
+            }
+        }
     }
-}
-
-export function installWorldInfoActivationFeed() {
-    if (installed) {
-        return;
-    }
-
-    installed = true;
-    subscribeFinalWorldInfoScans((payload) => {
-        publish(normalizeActivationBatch(payload));
-    });
+    return { timestampMs, trigger, entries };
 }
 
 export function getLastWorldInfoActivation() {
     return lastActivation;
 }
 
-/**
- * @param {(batch: any) => void} handler
- */
+/** @param {(batch: TauriTavernWorldInfoActivationBatch) => void} handler */
 export function subscribeWorldInfoActivations(handler) {
     if (typeof handler !== 'function') {
         throw new Error('handler must be a function');
     }
 
-    installWorldInfoActivationFeed();
     subscribers.add(handler);
     return () => subscribers.delete(handler);
 }

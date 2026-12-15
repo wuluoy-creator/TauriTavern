@@ -3,7 +3,6 @@
 import { openWorldInfoEntry as openWorldInfoEntryAdapter } from '../adapters/st/world-info.js';
 import {
     getLastWorldInfoActivation,
-    installWorldInfoActivationFeed,
     subscribeWorldInfoActivations,
 } from '../services/world-info/activation-feed.js';
 
@@ -34,8 +33,6 @@ function normalizeWorldInfoEntryRef(ref) {
 }
 
 function createWorldInfoApi() {
-    installWorldInfoActivationFeed();
-
     return {
         async getLastActivation() {
             return getLastWorldInfoActivation();
