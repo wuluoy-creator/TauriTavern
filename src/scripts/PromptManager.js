@@ -17,6 +17,7 @@ import { PromptEntryError, TOOL_DEFINITION_ROLE, isToolCallEntry, prepareEntryFi
 import { isInlineDrawerOpen, isTopLevelDrawerOpen, setInlineDrawerOpen, setTopLevelDrawerOpen, subscribeDrawerState } from './drawers.js';
 import {
     assertPromptOrderReferences,
+    indexPromptEntries,
     isPromptManagerImportDataValid,
     repairNullPromptManagerEntries,
     resolvePromptOrderFromDomIdentifiers,
@@ -423,6 +424,7 @@ class PromptManager {
     /** Last accepted role, restored when a category change is cancelled. */
     #editorRole = null;
     #editingMarker = false;
+    #ownsSettings;
 
     get promptSources() {
         return {
@@ -435,7 +437,9 @@ class PromptManager {
         };
     }
 
-    constructor() {
+    /** @param {object|null} [ownedSettings] Settings privately owned by an independent assembly. */
+    constructor(ownedSettings = null) {
+        this.#ownsSettings = ownedSettings !== null;
         this.systemPrompts = [
             'main',
             'nsfw',
@@ -473,7 +477,7 @@ class PromptManager {
         };
 
         // Chatcompletion configuration object
-        this.serviceSettings = null;
+        this.serviceSettings = ownedSettings;
 
         // DOM element containing the prompt manager
         this.containerElement = null;
@@ -567,6 +571,7 @@ class PromptManager {
     init(moduleConfiguration, serviceSettings) {
         this.configuration = Object.assign(this.configuration, moduleConfiguration);
         this.tokenHandler = this.tokenHandler || new TokenHandler(() => { throw new Error('Token handler not set'); });
+        this.#ownsSettings = false;
         this.serviceSettings = serviceSettings;
         this.containerElement = document.getElementById(this.configuration.containerIdentifier);
         this.#observeVisibility();
@@ -1138,9 +1143,17 @@ class PromptManager {
     }
 
     isPromptDisabledForActiveCharacter(identifier) {
-        const promptOrderEntry = this.getPromptOrderEntry(this.activeCharacter, identifier);
-        if (promptOrderEntry) return !promptOrderEntry.enabled;
-        return false;
+        return this.getDisabledPromptIdentifiers(this.activeCharacter).has(identifier);
+    }
+
+    /** @param {object|null} character */
+    getDisabledPromptIdentifiers(character) {
+        const order = this.getPromptOrderForCharacter(character);
+        const disabled = new Set();
+        for (const [identifier, position] of indexPromptEntries(order)) {
+            if (!order[position].enabled) disabled.add(identifier);
+        }
+        return disabled;
     }
 
     /**
@@ -1212,7 +1225,7 @@ class PromptManager {
 
         // Check whether the referenced prompts are present.
         this.serviceSettings.prompts.length === 0
-            ? this.setPrompts(chatCompletionDefaultPrompts.prompts)
+            ? this.setPrompts(structuredClone(chatCompletionDefaultPrompts.prompts))
             : this.checkForMissingPrompts(this.serviceSettings.prompts);
 
         // Add identifiers if there are none assigned to a prompt
@@ -1222,9 +1235,10 @@ class PromptManager {
 
         if (this.activeCharacter) {
             const promptReferences = this.getPromptOrderForCharacter(this.activeCharacter);
+            const positions = indexPromptEntries(this.serviceSettings.prompts);
             for (let i = promptReferences.length - 1; i >= 0; i--) {
                 const reference = promptReferences[i];
-                if (reference && -1 === this.serviceSettings.prompts.findIndex(prompt => prompt.identifier === reference.identifier)) {
+                if (reference && !positions.has(reference.identifier)) {
                     promptReferences.splice(i, 1);
                     this.log('Removed unused reference: ' + reference.identifier);
                 }
@@ -1248,7 +1262,7 @@ class PromptManager {
         missingIdentifiers.forEach(identifier => {
             const defaultPrompt = chatCompletionDefaultPrompts.prompts.find(prompt => prompt?.identifier === identifier);
             if (defaultPrompt) {
-                prompts.push(defaultPrompt);
+                prompts.push(structuredClone(defaultPrompt));
                 this.log(`Missing system prompt: ${defaultPrompt.identifier}. Added default.`);
             }
         });
@@ -1512,9 +1526,28 @@ class PromptManager {
      * @param onlyEnabled
      */
     getPromptsForCharacter(character, onlyEnabled = false) {
-        return this.getPromptOrderForCharacter(character)
-            .map(item => true === onlyEnabled ? (true === item.enabled ? this.getPromptById(item.identifier) : null) : this.getPromptById(item.identifier))
-            .filter(prompt => null !== prompt);
+        const prompts = [];
+        this.#forEachOrderedPrompt(character, true, (prompt, entry) => {
+            if (onlyEnabled !== true || entry.enabled === true) prompts.push(prompt);
+        });
+        return prompts;
+    }
+
+    /**
+     * @param {object|null} character
+     * @param {boolean} stableDefinitions
+     * @param {(prompt: Prompt, entry: Partial<Prompt>) => void} visit
+     */
+    #forEachOrderedPrompt(character, stableDefinitions, visit) {
+        const order = this.getPromptOrderForCharacter(character);
+        if (order.length === 0) return;
+
+        const { prompts } = this.serviceSettings;
+        const positions = stableDefinitions ? indexPromptEntries(prompts) : null;
+        order.forEach(entry => {
+            const prompt = positions ? prompts[positions.get(entry.identifier)] : this.getPromptById(entry.identifier);
+            if (prompt) visit(prompt, entry);
+        });
     }
 
     /**
@@ -1997,21 +2030,13 @@ class PromptManager {
     getPromptCollection(generationType) {
         generationType = String(generationType || 'normal').toLowerCase().trim();
         const promptCollection = new PromptCollection();
-        const promptOrder = this.getPromptOrderForCharacter(this.activeCharacter);
 
-        promptOrder.forEach(entry => {
-            const prompt = this.getPromptById(entry.identifier);
-            const allowedTrigger = entry.enabled && this.shouldTrigger(prompt, generationType);
-
-            if (!prompt) {
-                return;
-            }
-
-            if (allowedTrigger) {
+        // A live macro callback may replace definitions for later entries.
+        this.#forEachOrderedPrompt(this.activeCharacter, this.#ownsSettings, (prompt, entry) => {
+            if (entry.enabled && this.shouldTrigger(prompt, generationType)) {
                 promptCollection.add(this.preparePrompt(prompt));
             } else if (entry.identifier === 'main') {
-                // Some extensions require main prompt to be present for relative inserts.
-                // So we make a GMO-free vegan replacement.
+                // Main anchors relative inserts even when disabled.
                 const replacementPrompt = structuredClone(prompt);
                 replacementPrompt.content = '';
                 promptCollection.add(this.preparePrompt(replacementPrompt));

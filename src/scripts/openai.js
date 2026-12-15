@@ -51,6 +51,7 @@ import {
     isPromptInjectionPosition,
 } from './prompt-injections.js';
 import { PromptEntryError, TOOL_DEFINITION_ROLE, toolDefinitionFromEntry } from './prompt-entry-fields.js';
+import { indexPromptEntries } from './prompt-manager-order-utils.js';
 
 import { forceCharacterEditorTokenize, getCustomStoppingStrings, persona_description_positions, power_user } from './power-user.js';
 import { parsePrefillReasoning } from './reasoning.js';
@@ -1244,6 +1245,7 @@ function createPromptAssemblyRuntime({
     macroContext = null,
     extensionPrompts = null,
     model = null,
+    includeAssemblyReport = true,
     emitPromptReady = true,
     updatePromptManager = true,
     renderPromptManager = true,
@@ -1271,6 +1273,7 @@ function createPromptAssemblyRuntime({
         macroContext,
         extensionPrompts: normalizePromptAssemblyExtensionPrompts(extensionPrompts),
         model: normalizePromptAssemblyString(model),
+        includeAssemblyReport: Boolean(includeAssemblyReport),
         emitPromptReady: Boolean(emitPromptReady),
         updatePromptManager: Boolean(updatePromptManager),
         renderPromptManager: Boolean(renderPromptManager),
@@ -1300,11 +1303,10 @@ function createHeadlessChatCompletionPromptManager(settings, {
     }
 
     const serviceSettings = structuredClone(settings);
-    const assemblyPromptManager = new PromptManager();
+    const assemblyPromptManager = new PromptManager(serviceSettings);
     const configuration = getChatCompletionPromptManagerConfiguration();
 
     assemblyPromptManager.configuration = Object.assign(assemblyPromptManager.configuration, configuration);
-    assemblyPromptManager.serviceSettings = serviceSettings;
     assemblyPromptManager.activeCharacter = { id: configuration.promptOrder.dummyId };
     assemblyPromptManager.saveServiceSettings = () => Promise.resolve();
     assemblyPromptManager.tryGenerate = () => Promise.resolve();
@@ -1453,12 +1455,22 @@ async function populationInjectionPrompts(prompts, messages, extensionPrompts = 
         'assistant': extension_prompt_roles.ASSISTANT,
     };
 
-    const producesMessage = prompt => Boolean(prompt.content || prompt.fields);
-    const injectedDepths = prompts.filter(producesMessage).map(prompt => prompt.injection_depth);
+    /** @type {Map<number, Prompt[]>} */
+    const promptsByDepth = new Map();
+    for (const prompt of prompts) {
+        if (!prompt.content && !prompt.fields) continue;
+        const depth = prompt.injection_depth;
+        let atDepth = promptsByDepth.get(depth);
+        if (!atDepth) {
+            atDepth = [];
+            promptsByDepth.set(depth, atDepth);
+        }
+        atDepth.push(prompt);
+    }
+
     let injectionGroup = 0;
-    for (const i of getInChatInjectionDepths(normalizePromptAssemblyExtensionPrompts(extensionPrompts), injectedDepths)) {
-        // Get prompts for current depth
-        const depthPrompts = prompts.filter(prompt => prompt.injection_depth === i && producesMessage(prompt));
+    for (const i of getInChatInjectionDepths(normalizePromptAssemblyExtensionPrompts(extensionPrompts), promptsByDepth.keys())) {
+        const depthPrompts = promptsByDepth.get(i) ?? [];
 
         const roleMessages = [];
         const separator = '\n';
@@ -2127,7 +2139,7 @@ export function getPromptRole(role) {
  * @param {boolean} [options.allowToolCalls] Whether this request can register legacy frontend tools.
  * @param {object|null} [options.legacyMcpToolRound] Private MCP tools for this Legacy generation round.
  * @param {import('../script.js').QuietToolRequest|null} [options.quietToolRequest] One-shot tools and a literal control message.
- * @returns {Promise<[number, object|null, ToolSource[]]>} [chat record count, tool data, tool sources]
+ * @returns {Promise<[number, object|null, ToolSource[]|undefined]>} [chat record count, tool data, optional tool sources]
  */
 async function populateChatCompletion(prompts, chatCompletion, { bias, quietPrompt, quietImage, type, cyclePrompt, messages, messageExamples, extensionPrompts, attachWarning, agentMode = false, agentSystemPrompt = null, agentTaskPrompt = null, allowToolCalls = true, legacyMcpToolRound = null, quietToolRequest = null }, runtime = null) {
     const assemblyRuntime = getPromptAssemblyRuntime(runtime);
@@ -2139,35 +2151,36 @@ async function populateChatCompletion(prompts, chatCompletion, { bias, quietProm
         removeAgentOnlyPrompts(prompts);
     }
     const toolEntries = takeToolDefinitionEntries(prompts);
+    const promptPositions = indexPromptEntries(prompts.collection);
 
     /**
      * Adds prompts that already exist within the prompt collection to the completion, in order, counted together.
      * @param {string[]} sources Prompt identifiers
      */
     const addToChatCompletion = async (sources) => {
+        const disabled = activePromptManager.getDisabledPromptIdentifiers(activePromptManager.activeCharacter);
         const entries = [];
         for (const source of sources) {
-            // We need the prompts array to determine a position for the source.
-            if (false === prompts.has(source)) continue;
+            const position = promptPositions.get(source);
+            if (position === undefined) continue;
 
-            if (activePromptManager.isPromptDisabledForActiveCharacter(source) && source !== 'main') {
+            if (source !== 'main' && disabled.has(source)) {
                 activePromptManager.log(`Skipping prompt ${source} because it is disabled`);
                 continue;
             }
 
-            const prompt = prompts.get(source);
-
+            const prompt = prompts.collection[position];
             if (!isPromptInjectionPosition(prompt, INJECTION_POSITION.RELATIVE)) {
                 activePromptManager.log(`Skipping prompt ${source} because it is not a relative prompt`);
                 continue;
             }
 
-            entries.push({ source, message: Message.fromPrompt(prompt) });
+            entries.push({ position, message: Message.fromPrompt(prompt) });
         }
 
         await Message.countAllAsync(entries.map(entry => entry.message), assemblyTokenHandler);
-        for (const { source, message } of entries) {
-            chatCompletion.add(new MessageCollection(source, message), prompts.index(source));
+        for (const { position, message } of entries) {
+            chatCompletion.add(new MessageCollection(message.identifier, message), position);
         }
     };
 
@@ -2303,7 +2316,8 @@ async function populateChatCompletion(prompts, chatCompletion, { bias, quietProm
 
     chatCompletion.freeBudget(controlPrompts);
     if (controlPrompts.collection.length) chatCompletion.add(controlPrompts);
-    return [chatSourceCount, toolData, getToolSources(toolData, toolEntries, legacyMcpToolRound)];
+    const toolSources = assemblyRuntime.includeAssemblyReport ? getToolSources(toolData, toolEntries, legacyMcpToolRound) : undefined;
+    return [chatSourceCount, toolData, toolSources];
 }
 
 /**
@@ -2446,18 +2460,20 @@ async function preparePromptsForChatCompletion({ scenario, charPersonality, name
     const prompts = activePromptManager.getPromptCollection(type);
 
     // Merge system prompts with prompt manager prompts
-    systemPrompts.forEach(prompt => {
-        const collectionPrompt = prompts.get(prompt.identifier);
+    const promptPositions = indexPromptEntries(prompts.collection);
+    for (const prompt of systemPrompts) {
+        const position = promptPositions.get(prompt.identifier);
+        const marker = position === undefined ? undefined : prompts.collection[position];
+        applyPromptManagerOverrides(prompt, marker);
 
-        // Apply system prompt role/depth overrides if they set in the prompt manager
-        applyPromptManagerOverrides(prompt, collectionPrompt);
-
-        const newPrompt = activePromptManager.preparePrompt(prompt);
-        const markerIndex = prompts.index(prompt.identifier);
-
-        if (-1 !== markerIndex) prompts.collection[markerIndex] = newPrompt;
-        else prompts.add(newPrompt);
-    });
+        const prepared = activePromptManager.preparePrompt(prompt);
+        if (position === undefined) {
+            promptPositions.set(prompt.identifier, prompts.collection.length);
+            prompts.add(prepared);
+        } else {
+            prompts.set(prepared, position);
+        }
+    }
 
     // Re-evaluate raw fields, never expanded macro results; {{original}} applies only to content.
     const applyCharacterOverride = (identifier, override) => {
@@ -2553,9 +2569,10 @@ export async function prepareOpenAIMessages({
         assemblyRuntime.contextKind === 'session' ? Number.POSITIVE_INFINITY : userSettings.openai_max_context,
         assemblyRuntime.contextKind === 'session' ? 0 : userSettings.openai_max_tokens,
     );
+    const includeAssemblyReport = assemblyRuntime.includeAssemblyReport;
     let chatSourceCount = 0;
     let toolData = null;
-    let toolSources = [];
+    let toolSources;
     let chatCandidateCount = 0;
     let assemblyError = null;
 
@@ -2583,7 +2600,9 @@ export async function prepareOpenAIMessages({
             }
         };
 
-        chatCandidateCount = messages.reduce((count, message) => count + (message.sourceCount ?? 0), 0);
+        if (includeAssemblyReport) {
+            chatCandidateCount = messages.reduce((count, message) => count + (message.sourceCount ?? 0), 0);
+        }
         // Fill the chat completion with as much context as the budget allows
         [chatSourceCount, toolData, toolSources] = await populateChatCompletion(prompts, chatCompletion, { bias, quietPrompt, quietImage, type, cyclePrompt, messages, messageExamples, extensionPrompts, attachWarning, agentMode, agentSystemPrompt, agentTaskPrompt, allowToolCalls, legacyMcpToolRound, quietToolRequest }, assemblyRuntime);
     } catch (error) {
@@ -2622,7 +2641,12 @@ export async function prepareOpenAIMessages({
     }
 
     // Merging system messages discards individual prompt identifiers.
-    const promptSources = getPromptSources(chatCompletion.getMessages());
+    const report = includeAssemblyReport ? {
+        sources: getPromptSources(chatCompletion.getMessages()),
+        tools: toolSources ?? [],
+        chatHistory: { included: chatSourceCount, candidates: chatCandidateCount },
+        error: assemblyError,
+    } : undefined;
     if (settings.squash_system_messages) {
         await chatCompletion.squashSystemMessages(assemblyRuntime.tokenHandler);
         // Prompt Manager keeps unmerged messages after a dry run.
@@ -2642,12 +2666,7 @@ export async function prepareOpenAIMessages({
         openai_messages_count = chatSourceCount;
     }
 
-    return [chat, activePromptManager.tokenHandler.counts, toolData, {
-        sources: promptSources,
-        tools: toolSources,
-        chatHistory: { included: chatSourceCount, candidates: chatCandidateCount },
-        error: assemblyError,
-    }];
+    return [chat, activePromptManager.tokenHandler.counts, toolData, report];
 }
 
 /**
@@ -2779,6 +2798,7 @@ export async function assembleOpenAIChatCompletionPrompt({
         macroContext,
         extensionPrompts,
         model: resolvedModel,
+        includeAssemblyReport: false,
         emitPromptReady: false,
         updatePromptManager: true,
         renderPromptManager: false,

@@ -61,6 +61,21 @@ export function assertPromptOrderReferences(promptOrder, label = 'prompt_order')
     }
 }
 
+/**
+ * @param {{ identifier: string }[]} entries
+ * @returns {Map<string, number>} The first position of each identifier.
+ */
+export function indexPromptEntries(entries) {
+    const positions = new Map();
+    for (let index = 0; index < entries.length; index++) {
+        const entry = entries[index];
+        if (!entry) continue;
+        const identifier = entry.identifier;
+        if (!positions.has(identifier)) positions.set(identifier, index);
+    }
+    return positions;
+}
+
 export function resolvePromptOrderFromDomIdentifiers(promptOrder, identifiers) {
     assertPromptOrderReferences(promptOrder, 'prompt_order');
 

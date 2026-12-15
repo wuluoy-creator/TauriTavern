@@ -72,6 +72,8 @@ Additional Parameters 在前端准备请求时展开，后续轮次复用结果�
 
 独立组装使用 headless PromptManager，不切换 UI 的预设或模型。动态扩展提示词在 live 组装前采集；依赖普通 `CHAT_COMPLETION_PROMPT_READY` 事件改写提示词的扩展不会参与这条独立组装路径。
 
+独立组装按私有预设副本的 `prompt_order` 解析条目，并生成快照使用的消息、工具和 Chat 的 Token 明细。普通聊天在处理每条引用时读取当前定义，因此扩展宏对后续条目的修改能在本次组装生效。请求预览通过普通聊天的 dry run 取得合并前的逐条出处。
+
 ## 源码
 
 | 位置 | 职责 |
