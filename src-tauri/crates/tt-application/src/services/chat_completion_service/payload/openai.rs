@@ -101,7 +101,7 @@ fn build_clean(
     } else {
         Ok((
             "/chat/completions".to_string(),
-            Value::Object(build_chat_completion_payload(&payload, source)?),
+            Value::Object(build_chat_completion_payload(payload, source)?),
         ))
     }
 }
@@ -147,13 +147,15 @@ fn build_text_completion_payload(
 }
 
 fn build_chat_completion_payload(
-    payload: &Map<String, Value>,
+    mut payload: Map<String, Value>,
     source: &str,
 ) -> Result<Map<String, Value>, ApplicationError> {
     let mut request = Map::new();
+    if let Some(messages) = payload.remove("messages").filter(|value| !value.is_null()) {
+        request.insert("messages".to_string(), messages);
+    }
 
     for key in [
-        "messages",
         "model",
         "temperature",
         "max_tokens",
@@ -169,7 +171,7 @@ fn build_chat_completion_payload(
         "n",
         "user",
     ] {
-        insert_if_present(&mut request, payload, key);
+        insert_if_present(&mut request, &payload, key);
     }
 
     if payload.get("stream").and_then(Value::as_bool) == Some(true) {
@@ -179,8 +181,8 @@ fn build_chat_completion_payload(
         );
     }
 
-    if forwards_reasoning_effort_as_is(source, payload) {
-        insert_if_present(&mut request, payload, "reasoning_effort");
+    if forwards_reasoning_effort_as_is(source, &payload) {
+        insert_if_present(&mut request, &payload, "reasoning_effort");
     }
 
     if let Some(model) = payload.get("model").and_then(Value::as_str) {
@@ -210,14 +212,14 @@ fn build_chat_completion_payload(
         }
     }
 
-    if let Some(tools) = payload.get("tools").filter(|value| value.is_array()) {
-        request.insert("tools".to_string(), tools.clone());
-        insert_if_present(&mut request, payload, "tool_choice");
+    if let Some(tools) = payload.remove("tools").filter(Value::is_array) {
+        request.insert("tools".to_string(), tools);
+        insert_if_present(&mut request, &payload, "tool_choice");
     }
 
-    map_chat_logprobs(&mut request, payload);
+    map_chat_logprobs(&mut request, &payload);
 
-    if let Some(response_format) = resolve_response_format(payload) {
+    if let Some(response_format) = resolve_response_format(&payload) {
         request.insert("response_format".to_string(), response_format);
     }
 

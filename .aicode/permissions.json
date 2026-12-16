@@ -51,7 +51,24 @@
             "Bash(test)",
             "Bash(stat)",
             "Bash(gh)",
-            "terminal(gh auth)"
+            "terminal(gh auth)",
+            "terminal(node_modules/.bin/playwright)",
+            "Bash(tail)",
+            "Bash(exit)",
+            "Bash(cat)",
+            "Bash(ldd)",
+            "Bash(file)",
+            "Bash(apt-get)",
+            "terminal(mkdir)",
+            "terminal(apt-get download)",
+            "terminal(for)",
+            "terminal(do)",
+            "terminal(done)",
+            "terminal(node_modules/.bin/rstest)",
+            "Bash(ldconfig)",
+            "terminal(dpkg-deb)",
+            "terminal(./usr/bin/rustup)",
+            "terminal(cargo test)"
         ],
         "deny": []
     }

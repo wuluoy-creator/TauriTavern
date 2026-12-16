@@ -1595,9 +1595,8 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
         return 0;
     }
 
-    let sourceCount = 0;
-
-    chatCompletion.add(new MessageCollection('chatHistory'), prompts.index('chatHistory'));
+    const history = new MessageCollection('chatHistory');
+    chatCompletion.add(history, prompts.index('chatHistory'));
 
     const newChat = isGroup ? settings.new_group_chat_prompt : settings.new_chat_prompt;
     const newChatMessage = new Message('system', substitutePromptParams(newChat, {}, assemblyRuntime), 'newMainChat');
@@ -1650,8 +1649,35 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
     }
 
     if (lastChatPrompt && lastChatPrompt.role === 'assistant' && settings.send_if_empty && chatCompletion.canAfford(emptyUserMessage)) {
-        chatCompletion.insert(emptyUserMessage, 'chatHistory');
+        chatCompletion.insertAtEnd(emptyUserMessage, 'chatHistory');
     }
+
+    let sourceCount;
+    try {
+        sourceCount = await appendChatHistoryNewestFirst(messages, chatCompletion, assemblyRuntime);
+        chatCompletion.freeBudget(newChatMessage);
+        chatCompletion.insertAtEnd(newChatMessage, 'chatHistory');
+    } finally {
+        // Partial history can still be sent after an assembly error.
+        history.collection.reverse();
+    }
+
+    if (isGroup && groupNudgeMessage) {
+        chatCompletion.freeBudget(groupNudgeMessage);
+        chatCompletion.insertAtEnd(groupNudgeMessage, 'chatHistory');
+    }
+
+    if (type === 'continue' && continueMessageCollection) {
+        chatCompletion.freeBudget(continueMessageCollection);
+        chatCompletion.add(continueMessageCollection, -1);
+    }
+
+    return sourceCount;
+}
+
+async function appendChatHistoryNewestFirst(messages, chatCompletion, assemblyRuntime) {
+    const { promptManager: activePromptManager, settings, tokenHandler: assemblyTokenHandler } = assemblyRuntime;
+    let sourceCount = 0;
 
     const imageInlining = isImageInliningSupported(settings);
     const videoInlining = isVideoInliningSupported(settings);
@@ -1703,7 +1729,7 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
         if (Array.isArray(chatPrompt.agentMessages)) {
             const group = chatPrompt.agentMessages.map((message, partIndex) =>
                 Message.fromAgentMessage(message, `agentHistory-${index}-${partIndex}`));
-            for (const message of group.reverse()) chatCompletion.insertAtStart(message, 'chatHistory');
+            for (const message of group.reverse()) chatCompletion.insertAtEnd(message, 'chatHistory');
             sourceCount += chatPrompt.sourceCount;
             index += 1;
             continue;
@@ -1724,7 +1750,7 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
             if (!chatCompletion.canAffordAll(group)) {
                 break;
             }
-            for (const message of group) chatCompletion.insertAtStart(message, 'chatHistory');
+            for (const message of group) chatCompletion.insertAtEnd(message, 'chatHistory');
             continue;
         }
 
@@ -1833,9 +1859,9 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
             }
             if (chatCompletion.canAffordAll([chatMessage, ...toolResultMessages])) {
                 for (const resultMessage of toolResultMessages) {
-                    chatCompletion.insertAtStart(resultMessage, 'chatHistory');
+                    chatCompletion.insertAtEnd(resultMessage, 'chatHistory');
                 }
-                chatCompletion.insertAtStart(chatMessage, 'chatHistory');
+                chatCompletion.insertAtEnd(chatMessage, 'chatHistory');
                 sourceCount += chatPrompt.sourceCount ?? 0;
             } else {
                 break;
@@ -1901,7 +1927,7 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
             }
 
             if (chatCompletion.canAfford(chatMessage)) {
-                chatCompletion.insertAtStart(chatMessage, 'chatHistory');
+                chatCompletion.insertAtEnd(chatMessage, 'chatHistory');
                 sourceCount += promptSource.sourceCount ?? 0;
             } else {
                 outOfBudget = true;
@@ -1912,22 +1938,6 @@ async function populateChatHistory(messages, prompts, chatCompletion, type = nul
         if (outOfBudget) {
             break;
         }
-    }
-
-    // Insert and free new chat
-    chatCompletion.freeBudget(newChatMessage);
-    chatCompletion.insertAtStart(newChatMessage, 'chatHistory');
-
-    // Reserve budget for group nudge
-    if (isGroup && groupNudgeMessage) {
-        chatCompletion.freeBudget(groupNudgeMessage);
-        chatCompletion.insertAtEnd(groupNudgeMessage, 'chatHistory');
-    }
-
-    // Insert and free continue nudge
-    if (type === 'continue' && continueMessageCollection) {
-        chatCompletion.freeBudget(continueMessageCollection);
-        chatCompletion.add(continueMessageCollection, -1);
     }
 
     return sourceCount;
@@ -5962,16 +5972,6 @@ export class ChatCompletion {
         this.log(`Added ${collection.identifier}. Remaining tokens: ${this.tokenBudget}`);
 
         return this;
-    }
-
-    /**
-     * Inserts a message at the start of the specified collection.
-     *
-     * @param {Message} message - The message to insert.
-     * @param {string} identifier - The identifier of the collection where to insert the message.
-     */
-    insertAtStart(message, identifier) {
-        this.insert(message, identifier, 'start');
     }
 
     /**
