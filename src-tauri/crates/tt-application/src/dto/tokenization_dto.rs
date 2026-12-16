@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tt_ports::repositories::tokenizer_repository::TokenPrefixMode;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct OpenAiTokenCountBatchItemDto {
@@ -18,23 +19,20 @@ pub struct OpenAiTokenCountBatchRequestDto {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct OpenAiTokenCountBatchResponseDto {
+pub struct TokenCountBatchResponseDto {
     pub token_counts: Vec<usize>,
     /// The fallback tokenizer counted in place of the model's own, which could not be downloaded:
     /// a later count may differ.
     pub fallback: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct OpenAiTokenPrefixCountRequestDto {
-    #[serde(default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TokenPrefixCountRequestDto {
     pub model: String,
-    #[serde(default)]
+    pub mode: TokenPrefixMode,
     pub base: String,
-    #[serde(default)]
     pub suffixes: Vec<String>,
-    /// Threshold in caller-visible text token counts, matching the returned counts.
-    #[serde(default)]
+    /// Threshold in returned token counts, including any message framing.
     pub stop_at: Option<usize>,
 }
 
@@ -49,7 +47,7 @@ pub struct TextTokenCountRequestDto {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct TextTokenCountResponseDto {
     pub count: usize,
-    /// See [`OpenAiTokenCountBatchResponseDto::fallback`].
+    /// See [`TokenCountBatchResponseDto::fallback`].
     pub fallback: bool,
 }
 

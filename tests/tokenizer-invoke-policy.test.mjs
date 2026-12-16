@@ -20,7 +20,7 @@ test('token prefix policy deduplicates exact requests and serializes distinct na
     const broker = createInvokeBroker({
         policies: createHostInvokePolicies(),
         transport: async (command, args) => {
-            assert.equal(command, 'count_openai_token_prefixes');
+            assert.equal(command, 'count_token_prefixes');
             const index = calls.length;
             calls.push(args);
             active += 1;
@@ -31,11 +31,12 @@ test('token prefix policy deduplicates exact requests and serializes distinct na
         },
     });
 
-    const firstArgs = { dto: { model: 'gpt-4o', base: 'a', suffixes: ['b'], stop_at: 10 } };
-    const secondArgs = { dto: { model: 'gpt-4o', base: 'x', suffixes: ['y'], stop_at: 10 } };
-    const first = broker.invoke('count_openai_token_prefixes', firstArgs);
-    const duplicate = broker.invoke('count_openai_token_prefixes', structuredClone(firstArgs));
-    const second = broker.invoke('count_openai_token_prefixes', secondArgs);
+    const dto = { model: 'gpt-4o', base: 'a', suffixes: ['b'], stop_at: 10 };
+    const firstArgs = { dto: { ...dto, mode: 'message_content' } };
+    const secondArgs = { dto: { ...dto, mode: 'plain_text' } };
+    const first = broker.invoke('count_token_prefixes', firstArgs);
+    const duplicate = broker.invoke('count_token_prefixes', structuredClone(firstArgs));
+    const second = broker.invoke('count_token_prefixes', secondArgs);
 
     await Promise.resolve();
     assert.equal(calls.length, 1);
@@ -59,17 +60,8 @@ test('token prefix policy does not cache settled results', async () => {
         policies: createHostInvokePolicies(),
         transport: async () => ({ token_counts: [++calls] }),
     });
-    const args = { dto: { model: 'gpt-4o', base: 'a', suffixes: ['b'], stop_at: null } };
+    const args = { dto: { model: 'gpt-4o', mode: 'plain_text', base: 'a', suffixes: ['b'], stop_at: null } };
 
-    assert.deepEqual(await broker.invoke('count_openai_token_prefixes', args), { token_counts: [1] });
-    assert.deepEqual(await broker.invoke('count_openai_token_prefixes', args), { token_counts: [2] });
-});
-
-test('token prefix policy uses the complete DTO as its dedupe identity', () => {
-    const policy = createHostInvokePolicies().count_openai_token_prefixes;
-    const first = { dto: { model: 'gpt-4o', base: 'a', suffixes: ['b'], stop_at: 10 } };
-    const second = { dto: { model: 'gpt-4o', base: 'a', suffixes: ['c'], stop_at: 10 } };
-
-    assert.equal(policy.key(first), JSON.stringify(first.dto));
-    assert.notEqual(policy.key(first), policy.key(second));
+    assert.deepEqual(await broker.invoke('count_token_prefixes', args), { token_counts: [1] });
+    assert.deepEqual(await broker.invoke('count_token_prefixes', args), { token_counts: [2] });
 });

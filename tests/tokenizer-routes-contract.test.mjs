@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createTokenCountBroker } from '../src/tauri/main/brokers/token-count-broker.js';
 import { jsonResponse } from '../src/tauri/main/http-utils.js';
 import { createRouteRegistry } from '../src/tauri/main/router.js';
 import { registerTokenizerRoutes } from '../src/tauri/main/routes/tokenizer-routes.js';
@@ -81,7 +80,7 @@ test('OpenAI prefix route preserves compact parts and rejects invalid bodies', a
     let invokeCount = 0;
     const router = createTokenizerRouter({
         async safeInvoke(command, { dto }) {
-            assert.equal(command, 'count_openai_token_prefixes');
+            assert.equal(command, 'count_token_prefixes');
             invokeCount += 1;
             capturedDto = dto;
             return { token_counts: [8, 13] };
@@ -97,6 +96,7 @@ test('OpenAI prefix route preserves compact parts and rejects invalid bodies', a
     assert.deepEqual(await response.json(), { token_counts: [8, 13] });
     assert.deepEqual(capturedDto, {
         model: 'gpt-4o',
+        mode: 'message_content',
         base: 'base',
         suffixes: [' one', ' two'],
         stop_at: 12,

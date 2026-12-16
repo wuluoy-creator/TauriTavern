@@ -4,8 +4,8 @@ use std::sync::Arc;
 use crate::dto::tokenization_dto::{
     DecodeTokensRequestDto, DecodeTokensResponseDto, EncodeTokensRequestDto,
     EncodeTokensResponseDto, LogitBiasEntryDto, OpenAiLogitBiasRequestDto,
-    OpenAiLogitBiasResponseDto, OpenAiTokenCountBatchRequestDto, OpenAiTokenCountBatchResponseDto,
-    OpenAiTokenPrefixCountRequestDto, TextTokenCountRequestDto, TextTokenCountResponseDto,
+    OpenAiLogitBiasResponseDto, OpenAiTokenCountBatchRequestDto, TextTokenCountRequestDto,
+    TextTokenCountResponseDto, TokenCountBatchResponseDto, TokenPrefixCountRequestDto,
 };
 use crate::errors::ApplicationError;
 use serde_json::Value;
@@ -28,7 +28,7 @@ impl TokenizationService {
     pub async fn count_openai_tokens_batch(
         &self,
         dto: OpenAiTokenCountBatchRequestDto,
-    ) -> Result<OpenAiTokenCountBatchResponseDto, ApplicationError> {
+    ) -> Result<TokenCountBatchResponseDto, ApplicationError> {
         let OpenAiTokenCountBatchRequestDto { model, requests } = dto;
         self.tokenizer_repository.ensure_model_ready(&model).await?;
 
@@ -45,18 +45,19 @@ impl TokenizationService {
             })
             .await?;
 
-        Ok(OpenAiTokenCountBatchResponseDto {
+        Ok(TokenCountBatchResponseDto {
             token_counts,
             fallback,
         })
     }
 
-    pub async fn count_openai_token_prefixes(
+    pub async fn count_token_prefixes(
         &self,
-        dto: OpenAiTokenPrefixCountRequestDto,
-    ) -> Result<OpenAiTokenCountBatchResponseDto, ApplicationError> {
-        let OpenAiTokenPrefixCountRequestDto {
+        dto: TokenPrefixCountRequestDto,
+    ) -> Result<TokenCountBatchResponseDto, ApplicationError> {
+        let TokenPrefixCountRequestDto {
             model,
+            mode,
             base,
             suffixes,
             stop_at,
@@ -68,11 +69,11 @@ impl TokenizationService {
             fallback,
         } = self
             .blocking("Token prefix count", move |repository| {
-                repository.estimate_text_prefixes(&model, &base, &suffixes, stop_at)
+                repository.estimate_prefixes(&model, mode, &base, &suffixes, stop_at)
             })
             .await?;
 
-        Ok(OpenAiTokenCountBatchResponseDto {
+        Ok(TokenCountBatchResponseDto {
             token_counts,
             fallback,
         })
@@ -233,6 +234,7 @@ fn parse_inline_token_ids(text: &str) -> Option<Vec<u32>> {
 #[cfg(test)]
 mod tests {
     use async_trait::async_trait;
+    use tt_ports::repositories::tokenizer_repository::TokenPrefixMode;
 
     use super::*;
 
@@ -280,9 +282,10 @@ mod tests {
             unreachable!("token chunk tests do not count text")
         }
 
-        fn estimate_text_prefixes(
+        fn estimate_prefixes(
             &self,
             _model: &str,
+            _mode: TokenPrefixMode,
             _base: &str,
             _suffixes: &[String],
             _stop_at: Option<usize>,

@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use tt_domain::errors::DomainError;
@@ -10,6 +11,13 @@ pub struct Estimated<T> {
     /// The model's own tokenizer could not be downloaded, so the fallback tokenizer estimated in
     /// its place. Estimates for the model may differ once it downloads.
     pub fallback: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TokenPrefixMode {
+    PlainText,
+    MessageContent,
 }
 
 /// Tokenizers by model name. Counts are estimates; `encode` and `decode` are exact.
@@ -36,11 +44,14 @@ pub trait TokenizerRepository: Send + Sync {
     /// Estimates plain text, without message framing.
     fn estimate_text(&self, model: &str, text: &str) -> Result<Estimated<usize>, DomainError>;
 
-    /// Estimates `base` followed by each prefix of `suffixes`, as a message of only that content.
-    /// Empty text is zero. Once an estimate reaches `stop_at`, the remaining entries repeat it.
-    fn estimate_text_prefixes(
+    /// Count `i` estimates `base` plus `suffixes[..=i]` concatenated in order.
+    /// [`TokenPrefixMode::MessageContent`] adds framing for a content-only message.
+    /// Empty text is zero. After the first count at or above `stop_at`, the remaining entries
+    /// repeat that count.
+    fn estimate_prefixes(
         &self,
         model: &str,
+        mode: TokenPrefixMode,
         base: &str,
         suffixes: &[String],
         stop_at: Option<usize>,

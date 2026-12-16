@@ -14,6 +14,10 @@ window.__TAURI__.core.invoke = async (command, args, options) => {
     if (command === 'apply_agent_current_model_connection_snapshot') {
         return { settings: { ...args.dto.settings, ...args.dto.currentModelConnection.settings } };
     }
+    if (command === 'count_token_prefixes') {
+        let { base, suffixes } = args.dto;
+        return { token_counts: suffixes.map(suffix => Math.ceil((base += suffix).length / 4)), fallback: false };
+    }
     return invoke(command, args, options);
 };
 
@@ -28,11 +32,6 @@ const ajax = window.jQuery.ajax;
 window.jQuery.ajax = options => {
     if (options.url?.startsWith('/api/tokenizers/openai/count-batch')) {
         return Promise.resolve({ token_counts: JSON.parse(options.data).map(item => 4 + Math.ceil(JSON.stringify(item).length / 4)) });
-    }
-    if (options.url?.startsWith('/api/tokenizers/openai/count-prefix-batch')) {
-        const { base, suffixes } = JSON.parse(options.data);
-        let prefix = base;
-        return Promise.resolve({ token_counts: suffixes.map(suffix => Math.ceil((prefix += suffix).length / 4)) });
     }
     return ajax(options);
 };

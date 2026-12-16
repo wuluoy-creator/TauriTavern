@@ -1,9 +1,31 @@
 import { expect, onTestFinished, test } from '@rstest/core';
 import { createFrontend } from '../helpers/frontend.mjs';
 
-async function openWorldInfo(entries, settings = {}) {
+async function openWorldInfo(entries, settings = {}, countText = text => ({ count: text.length, fallback: false })) {
     const { window, load, startHost, close } = await createFrontend();
     onTestFinished(close);
+    const tokenRequests = [];
+    const invoke = window.__TAURI__.core.invoke;
+    window.__TAURI__.core.invoke = async (command, args, options) => {
+        if (command === 'count_token_prefixes') {
+            const { base, suffixes, stop_at } = args.dto;
+            tokenRequests.push({ command, dto: args.dto });
+            let prefix = base;
+            let result;
+            const token_counts = suffixes.map(suffix => {
+                if (result && stop_at !== null && result.count >= stop_at) return result.count;
+                prefix += suffix;
+                result = countText(prefix);
+                return result.count;
+            });
+            return { token_counts, fallback: result?.fallback ?? false };
+        }
+        if (command === 'count_text_tokens') {
+            tokenRequests.push({ command, dto: args.dto });
+            return countText(args.dto.text);
+        }
+        return invoke(command, args, options);
+    };
     await startHost();
     const main = await load('script.js');
     const worldInfo = await load('scripts/world-info.js');
@@ -25,20 +47,76 @@ async function openWorldInfo(entries, settings = {}) {
     main.changeMainAPI('openai');
     const ajax = window.jQuery.ajax;
     window.jQuery.ajax = options => {
-        if (options.url?.startsWith('/api/tokenizers/openai/count-prefix-batch?')) {
-            let { base, suffixes } = JSON.parse(options.data);
-            return Promise.resolve({ token_counts: suffixes.map(suffix => (base += suffix).length) });
-        }
         if (options.url?.startsWith('/api/tokenizers/openai/count-batch?')) {
             const messages = JSON.parse(options.data);
             return Promise.resolve({ token_counts: messages.map(({ content }) => content.length) });
         }
         return ajax(options);
     };
-    return { window, worldInfo, main };
+    return { window, worldInfo, main, load, tokenRequests };
+}
+
+async function useLocalTokenizer({ main, load }) {
+    main.changeMainAPI('textgenerationwebui');
+    const tokenizer = await load('scripts/tokenizers.js');
+    const { power_user } = await load('scripts/power-user.js');
+    power_user.tokenizer = tokenizer.tokenizers.GPT2;
+    return tokenizer;
 }
 
 const uids = ({ entries }) => entries.map(({ uid }) => uid);
+
+test('local tokenization counts a full World Info batch in one request and keeps useful counts for the next scan', async () => {
+    const base = '共享前缀🌿\n';
+    const suffixes = Array.from({ length: 64 }, (_, i) => `世界🌎-${String(i).padStart(2, '0')}\n`);
+    const budget = base.length + 16 * suffixes[0].length;
+    const front = await openWorldInfo([
+        { key: ['start'], content: base.trimEnd(), ignoreBudget: true },
+        ...suffixes.map(suffix => ({ key: ['start'], content: suffix.trimEnd() })),
+    ]);
+    await useLocalTokenizer(front);
+    const { worldInfo, tokenRequests } = front;
+
+    const scan = async limit => (await worldInfo.getWorldInfoPrompt(['start'], limit, true)).worldInfoActivation;
+    const first = await scan(budget);
+    expect(uids(first)).toEqual(Array.from({ length: 16 }, (_, i) => i));
+    expect(tokenRequests).toEqual([{ command: 'count_token_prefixes', dto: {
+        model: 'gpt2', mode: 'plain_text', base, suffixes, stop_at: budget,
+    } }]);
+
+    tokenRequests.length = 0;
+    expect(uids(await scan(budget))).toEqual(uids(first));
+    expect(tokenRequests).toEqual([]);
+
+    // A larger budget must count beyond the old cutoff, where the previous response held placeholders.
+    expect(uids(await scan(budget + 2 * suffixes[0].length))).toEqual(Array.from({ length: 18 }, (_, i) => i));
+    expect(tokenRequests).toHaveLength(1);
+    expect(tokenRequests[0].dto.base).toBe(base + suffixes.slice(0, 16).join(''));
+});
+
+test('a cached prefix takes precedence over the fallback model while the requested tokenizer is unavailable', async () => {
+    const base = '设定🌿\n';
+    const suffixes = ['第一项\n', '第二项\n', '第三项\n'];
+    const cachedPrefix = base + suffixes[0] + suffixes[1];
+    const budget = cachedPrefix.length + 1;
+    let fallback = false;
+    const front = await openWorldInfo([], {}, text => ({ count: text.length + (fallback ? 1 : 0), fallback }));
+    const tokenizer = await useLocalTokenizer(front);
+    expect(await tokenizer.getTokenCountAsync(cachedPrefix)).toBe(cachedPrefix.length);
+
+    const { tokenRequests } = front;
+    tokenRequests.length = 0;
+    fallback = true;
+    const firstPrefix = base + suffixes[0];
+    const finalPrefix = cachedPrefix + suffixes[2];
+    expect(await tokenizer.getTokenPrefixCountsAsync(base, suffixes, undefined, budget)).toEqual([
+        firstPrefix.length + 1, cachedPrefix.length, finalPrefix.length + 1,
+    ]);
+    expect(tokenRequests).toHaveLength(1);
+
+    fallback = false;
+    expect(await tokenizer.getTokenCountAsync(firstPrefix)).toBe(firstPrefix.length);
+});
 
 test('recursive world info charges the accepted prefix and only scans accepted recursive entries', async () => {
     const { window, worldInfo } = await openWorldInfo([

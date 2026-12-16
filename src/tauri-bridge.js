@@ -151,6 +151,10 @@ export async function getNanoGptModelProviders(model) {
     return invokeWithHostNormalization('get_nanogpt_model_providers', { dto: { model } });
 }
 
+export function countTokenPrefixes(dto) {
+    return invokeWithHostNormalization('count_token_prefixes', { dto });
+}
+
 export async function getRuntimePaths() {
     return invoke('get_runtime_paths');
 }

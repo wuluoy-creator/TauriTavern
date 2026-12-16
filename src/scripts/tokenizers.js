@@ -3,12 +3,12 @@ import { characters, event_types, eventSource, main_api, nai_settings, online_st
 import { power_user, registerDebugFunction } from './power-user.js';
 import { getChatCompletionModel, oai_settings as current_oai_settings } from './openai.js';
 import { groups, selected_group } from './group-chats.js';
-import { getStringHash } from './utils.js';
+import { getStringHash, StringHasher } from './utils.js';
 import { kai_flags, kai_settings } from './kai-settings.js';
 import { textgen_types, textgenerationwebui_settings as textgen_settings, getTextGenServer, getTextGenModel } from './textgen-settings.js';
 import { getCurrentDreamGenModelTokenizer, getCurrentOpenRouterModelTokenizer } from './textgen-models.js';
 import { getOpenAIConversationTokenCount } from './util/openai-token-count.js';
-import { createSingleFlight } from './util/single-flight.js';
+import { countTokenPrefixes } from '../tauri-bridge.js';
 import { normalizeChatFileName } from './chat-payload-transport.js';
 import { registerLifecycleFlushHandler } from '../tauri/main/services/lifecycle/lifecycle-flush-service.js';
 
@@ -41,8 +41,6 @@ export const tokenizers = {
     BEST_MATCH: 99,
 };
 
-const countTokenPrefixesSingleFlight = createSingleFlight();
-
 // A list of local tokenizers that support encoding and decoding token ids.
 export const ENCODE_TOKENIZERS = [
     tokenizers.LLAMA,
@@ -68,90 +66,37 @@ export const ENCODE_TOKENIZERS = [
  */
 export const TEXTGEN_TOKENIZERS = [];
 
+const LOCAL_TOKENIZER_MODELS = {
+    [tokenizers.GPT2]: 'gpt2',
+    [tokenizers.OPENAI]: 'openai',
+    [tokenizers.LLAMA]: 'llama',
+    [tokenizers.NERD]: 'nerdstash',
+    [tokenizers.NERD2]: 'nerdstash_v2',
+    [tokenizers.MISTRAL]: 'mistral',
+    [tokenizers.YI]: 'yi',
+    [tokenizers.CLAUDE]: 'claude',
+    [tokenizers.LLAMA3]: 'llama3',
+    [tokenizers.GEMMA]: 'gemma',
+    [tokenizers.JAMBA]: 'jamba',
+    [tokenizers.QWEN2]: 'qwen2',
+    [tokenizers.COMMAND_R]: 'command-r',
+    [tokenizers.COMMAND_A]: 'command-a',
+    [tokenizers.NEMO]: 'nemo',
+    [tokenizers.DEEPSEEK]: 'deepseek',
+};
+
 const TOKENIZER_URLS = {
-    [tokenizers.GPT2]: {
-        encode: '/api/tokenizers/gpt2/encode',
-        decode: '/api/tokenizers/gpt2/decode',
-        count: '/api/tokenizers/gpt2/count-text',
-    },
-    [tokenizers.OPENAI]: {
-        encode: '/api/tokenizers/openai/encode',
-        decode: '/api/tokenizers/openai/decode',
-        count: '/api/tokenizers/openai/count-text',
-    },
-    [tokenizers.LLAMA]: {
-        encode: '/api/tokenizers/llama/encode',
-        decode: '/api/tokenizers/llama/decode',
-        count: '/api/tokenizers/llama/count-text',
-    },
-    [tokenizers.NERD]: {
-        encode: '/api/tokenizers/nerdstash/encode',
-        decode: '/api/tokenizers/nerdstash/decode',
-        count: '/api/tokenizers/nerdstash/count-text',
-    },
-    [tokenizers.NERD2]: {
-        encode: '/api/tokenizers/nerdstash_v2/encode',
-        decode: '/api/tokenizers/nerdstash_v2/decode',
-        count: '/api/tokenizers/nerdstash_v2/count-text',
-    },
+    ...Object.fromEntries(Object.entries(LOCAL_TOKENIZER_MODELS).map(([type, name]) => {
+        const base = `/api/tokenizers/${name}`;
+        return [type, {
+            encode: `${base}/encode`,
+            decode: `${base}/decode`,
+            count: `${base}/count-text`,
+        }];
+    })),
     [tokenizers.API_KOBOLD]: {
         count: '/api/tokenizers/remote/kobold/count',
         encode: '/api/tokenizers/remote/kobold/count',
-    },
-    [tokenizers.MISTRAL]: {
-        encode: '/api/tokenizers/mistral/encode',
-        decode: '/api/tokenizers/mistral/decode',
-        count: '/api/tokenizers/mistral/count-text',
-    },
-    [tokenizers.YI]: {
-        encode: '/api/tokenizers/yi/encode',
-        decode: '/api/tokenizers/yi/decode',
-        count: '/api/tokenizers/yi/count-text',
-    },
-    [tokenizers.CLAUDE]: {
-        encode: '/api/tokenizers/claude/encode',
-        decode: '/api/tokenizers/claude/decode',
-        count: '/api/tokenizers/claude/count-text',
-    },
-    [tokenizers.LLAMA3]: {
-        encode: '/api/tokenizers/llama3/encode',
-        decode: '/api/tokenizers/llama3/decode',
-        count: '/api/tokenizers/llama3/count-text',
-    },
-    [tokenizers.GEMMA]: {
-        encode: '/api/tokenizers/gemma/encode',
-        decode: '/api/tokenizers/gemma/decode',
-        count: '/api/tokenizers/gemma/count-text',
-    },
-    [tokenizers.JAMBA]: {
-        encode: '/api/tokenizers/jamba/encode',
-        decode: '/api/tokenizers/jamba/decode',
-        count: '/api/tokenizers/jamba/count-text',
-    },
-    [tokenizers.QWEN2]: {
-        encode: '/api/tokenizers/qwen2/encode',
-        decode: '/api/tokenizers/qwen2/decode',
-        count: '/api/tokenizers/qwen2/count-text',
-    },
-    [tokenizers.COMMAND_R]: {
-        encode: '/api/tokenizers/command-r/encode',
-        decode: '/api/tokenizers/command-r/decode',
-        count: '/api/tokenizers/command-r/count-text',
-    },
-    [tokenizers.COMMAND_A]: {
-        encode: '/api/tokenizers/command-a/encode',
-        decode: '/api/tokenizers/command-a/decode',
-        count: '/api/tokenizers/command-a/count-text',
-    },
-    [tokenizers.NEMO]: {
-        encode: '/api/tokenizers/nemo/encode',
-        decode: '/api/tokenizers/nemo/decode',
-        count: '/api/tokenizers/nemo/count-text',
-    },
-    [tokenizers.DEEPSEEK]: {
-        encode: '/api/tokenizers/deepseek/encode',
-        decode: '/api/tokenizers/deepseek/decode',
-        count: '/api/tokenizers/deepseek/count-text',
     },
     [tokenizers.API_TEXTGENERATIONWEBUI]: {
         encode: '/api/tokenizers/remote/textgenerationwebui/encode',
@@ -574,18 +519,27 @@ function resolveTokenizer(selection) {
     }
 }
 
+function usesOpenAIMessageCount(padding) {
+    return main_api === 'openai' && padding !== power_user.token_padding;
+}
+
+function getTextTokenizer() {
+    // Chat completion's shadow prompt uses the text estimate.
+    return main_api === 'openai' ? tokenizers.NONE : resolveTokenizer(power_user.tokenizer);
+}
+
 /**
  * A text completion server tokenizes with the model it serves.
  * @param {number} tokenizerType Resolved tokenizer type.
- * @param {string} str
+ * @param {number} textHash
  * @param {number} padding
  * @returns {string}
  */
-function getTextTokenCacheKey(tokenizerType, str, padding) {
+function getTextTokenCacheKey(tokenizerType, textHash, padding) {
     const modelHash = tokenizerType === tokenizers.API_TEXTGENERATIONWEBUI
         ? getStringHash(getTextGenModel() || online_status).toString()
         : '';
-    return `${tokenizerType}-${getStringHash(str)}${modelHash}+${padding}`;
+    return `${tokenizerType}-${textHash}${modelHash}+${padding}`;
 }
 
 /**
@@ -660,19 +614,11 @@ export async function getTokenCountAsync(str, padding = undefined) {
         return 0;
     }
 
-    let tokenizerType = power_user.tokenizer;
-
-    if (main_api === 'openai') {
-        if (padding === power_user.token_padding) {
-            // For main "shadow" prompt building
-            tokenizerType = tokenizers.NONE;
-        } else {
-            // For extensions and WI
-            return counterWrapperOpenAIAsync(str);
-        }
+    if (usesOpenAIMessageCount(padding)) {
+        return counterWrapperOpenAIAsync(str);
     }
 
-    tokenizerType = resolveTokenizer(tokenizerType);
+    const tokenizerType = getTextTokenizer();
 
     if (padding === undefined) {
         padding = 0;
@@ -680,7 +626,7 @@ export async function getTokenCountAsync(str, padding = undefined) {
 
     const cacheState = getTokenCacheState(resolveTokenCacheChatId());
     await cacheState.loaded;
-    const cacheKey = getTextTokenCacheKey(tokenizerType, str, padding);
+    const cacheKey = getTextTokenCacheKey(tokenizerType, getStringHash(str), padding);
     const cachedCount = readCachedCount(cacheState, cacheKey);
     if (cachedCount !== undefined) {
         return cachedCount;
@@ -712,26 +658,18 @@ export function getTokenCount(str, padding = undefined) {
         return 0;
     }
 
-    let tokenizerType = power_user.tokenizer;
-
-    if (main_api === 'openai') {
-        if (padding === power_user.token_padding) {
-            // For main "shadow" prompt building
-            tokenizerType = tokenizers.NONE;
-        } else {
-            // For extensions and WI
-            return counterWrapperOpenAI(str);
-        }
+    if (usesOpenAIMessageCount(padding)) {
+        return counterWrapperOpenAI(str);
     }
 
-    tokenizerType = resolveTokenizer(tokenizerType);
+    const tokenizerType = getTextTokenizer();
 
     if (padding === undefined) {
         padding = 0;
     }
 
     const cacheState = getTokenCacheState(resolveTokenCacheChatId());
-    const cacheKey = getTextTokenCacheKey(tokenizerType, str, padding);
+    const cacheKey = getTextTokenCacheKey(tokenizerType, getStringHash(str), padding);
     const cachedCount = readCachedCount(cacheState, cacheKey);
     if (cachedCount !== undefined) {
         return cachedCount;
@@ -773,7 +711,7 @@ function counterWrapperOpenAIAsync(text) {
 }
 
 /**
- * Gets exact token counts for multiple strings using the active tokenizer.
+ * Gets token counts for multiple strings using the active tokenizer.
  * Results preserve input order and match individual getTokenCountAsync calls.
  * @param {string[]} strings Strings to tokenize.
  * @param {number | undefined} padding Optional padding tokens.
@@ -784,7 +722,7 @@ export async function getTokenCountsAsync(strings, padding = undefined) {
         throw new TypeError('getTokenCountsAsync expects an array');
     }
 
-    if (main_api === 'openai' && padding !== power_user.token_padding) {
+    if (usesOpenAIMessageCount(padding)) {
         const messages = strings.map(text => ({ content: text }));
         const counts = await countOpenAIMessageTokensBatchAsync(messages);
         return counts.map((count, index) => strings[index]?.length ? count : 0);
@@ -793,8 +731,72 @@ export async function getTokenCountsAsync(strings, padding = undefined) {
     return Promise.all(strings.map(text => getTokenCountAsync(text, padding)));
 }
 
+async function requestTokenPrefixCounts(model, mode, base, suffixes, stopAt) {
+    const stop_at = Number.isSafeInteger(stopAt) && stopAt >= 0 ? stopAt : null;
+    const data = await countTokenPrefixes({ model, mode, base, suffixes, stop_at });
+    if (!Array.isArray(data?.token_counts) || data.token_counts.length !== suffixes.length
+        || !data.token_counts.every(count => Number.isSafeInteger(count) && count >= 0)) {
+        throw new Error('Tokenizer returned invalid prefix counts');
+    }
+    return data;
+}
+
+async function countLocalTextPrefixes(model, type, base, suffixes, padding, stopAt) {
+    const cacheState = getTokenCacheState(resolveTokenCacheChatId());
+    await cacheState.loaded;
+    const hash = new StringHasher();
+    hash.update(base);
+    const counts = new Array(suffixes.length);
+    const keys = [];
+    const misses = [];
+    let length = base.length;
+
+    for (let i = 0; i < suffixes.length; i++) {
+        const suffix = suffixes[i];
+        hash.update(suffix);
+        length += suffix.length;
+        if (length > 0) {
+            keys[i] = getTextTokenCacheKey(type, hash.digest(), padding);
+            counts[i] = readCachedCount(cacheState, keys[i]);
+        } else {
+            counts[i] = 0;
+        }
+        if (counts[i] === undefined) {
+            misses.push(i);
+        } else if (counts[i] >= stopAt) {
+            counts.fill(counts[i], i + 1);
+            break;
+        }
+    }
+
+    if (misses.length === 0) return counts;
+
+    const first = misses[0];
+    const last = misses[misses.length - 1];
+    // A fallback tokenizer's estimate cannot cut off the batch at a prefix the cache already counted.
+    const nativeLimit = misses.length === last - first + 1
+        ? Math.max(0, stopAt - padding)
+        : undefined;
+    const { token_counts, fallback } = await requestTokenPrefixCounts(
+        model, 'plain_text', base + suffixes.slice(0, first).join(''), suffixes.slice(first, last + 1), nativeLimit,
+    );
+
+    for (const i of misses) {
+        const count = token_counts[i - first] + padding;
+        counts[i] = count;
+        if (fallback === false) {
+            rememberCount(cacheState, keys[i], count);
+        }
+        if (count >= stopAt) {
+            return counts.fill(count, i + 1);
+        }
+    }
+    return counts;
+}
+
 /**
- * Gets estimated token counts for cumulative prefixes without sending every expanded prefix.
+ * Gets estimated token counts for cumulative prefixes. After the first count reaching `stopAt`,
+ * the rest of the results may repeat that count.
  * @param {string} base Initial prefix shared by every result.
  * @param {string[]} suffixes Suffixes appended cumulatively in input order.
  * @param {number | undefined} padding Optional padding tokens.
@@ -802,30 +804,26 @@ export async function getTokenCountsAsync(strings, padding = undefined) {
  * @returns {Promise<number[]>} Estimated token counts for each cumulative prefix.
  */
 export async function getTokenPrefixCountsAsync(base, suffixes, padding = undefined, stopAt = undefined) {
-    if (typeof base !== 'string' || !Array.isArray(suffixes)) {
-        throw new TypeError('getTokenPrefixCountsAsync expects a string base and an array of suffixes');
+    if (typeof base !== 'string' || !Array.isArray(suffixes) || suffixes.some(suffix => typeof suffix !== 'string')) {
+        throw new TypeError('getTokenPrefixCountsAsync expects a string base and string suffixes');
     }
+    if (suffixes.length === 0) return [];
 
-    if (main_api === 'openai' && padding !== power_user.token_padding && globalThis.__TAURITAVERN__) {
-        const model = getTokenizerModel();
-
+    if (globalThis.__TAURITAVERN__) {
         try {
-            const requestBody = JSON.stringify({ base, suffixes, stop_at: stopAt });
-            const requestKey = `${model}\n${requestBody}`;
-            const data = await countTokenPrefixesSingleFlight(requestKey, () => jQuery.ajax({
-                async: true,
-                type: 'POST',
-                url: `/api/tokenizers/openai/count-prefix-batch?model=${model}`,
-                data: requestBody,
-                dataType: 'json',
-                contentType: 'application/json',
-            }));
-
-            if (Array.isArray(data?.token_counts) && data.token_counts.length === suffixes.length) {
-                return data.token_counts;
+            if (usesOpenAIMessageCount(padding)) {
+                const { token_counts } = await requestTokenPrefixCounts(String(getTokenizerModel()), 'message_content', base, suffixes, stopAt);
+                return token_counts;
+            }
+            const type = getTextTokenizer();
+            // The legacy OpenAI text endpoint without a model query uses the default tokenizer.
+            const model = type === tokenizers.OPENAI ? '' : LOCAL_TOKENIZER_MODELS[type];
+            const textPadding = padding === undefined ? 0 : padding;
+            if (model !== undefined && Number.isSafeInteger(textPadding)) {
+                return await countLocalTextPrefixes(model, type, base, suffixes, textPadding, stopAt);
             }
         } catch (error) {
-            console.warn('OpenAI token prefix count request failed, using exact batch fallback:', error);
+            console.warn('Tokenizer prefix count failed, using individual prefix counts:', error);
         }
     }
 

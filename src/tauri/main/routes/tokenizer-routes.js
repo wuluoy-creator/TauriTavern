@@ -176,9 +176,9 @@ export function registerTokenizerRoutes(router, context, { jsonResponse }) {
         const stopAt = typeof payload.stop_at === 'number' && Number.isSafeInteger(payload.stop_at) && payload.stop_at >= 0
             ? payload.stop_at
             : null;
-        const dto = { model, base: payload.base, suffixes: payload.suffixes, stop_at: stopAt };
+        const dto = { model, mode: 'message_content', base: payload.base, suffixes: payload.suffixes, stop_at: stopAt };
         try {
-            return jsonResponse(await context.safeInvoke('count_openai_token_prefixes', { dto }));
+            return jsonResponse(await context.safeInvoke('count_token_prefixes', { dto }));
         } catch (error) {
             console.warn('OpenAI token prefix count failed:', error);
             return jsonResponse({ error: extractErrorText(error) }, 500);

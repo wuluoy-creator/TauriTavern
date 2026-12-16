@@ -15,7 +15,9 @@ use tokio::sync::{Mutex, OnceCell};
 
 use tt_adapter_http::{HttpClientPool, PinnedFile, PinnedFileCache};
 use tt_domain::errors::DomainError;
-use tt_ports::repositories::tokenizer_repository::{Estimated, TokenizerRepository};
+use tt_ports::repositories::tokenizer_repository::{
+    Estimated, TokenPrefixMode, TokenizerRepository,
+};
 
 // The bundled sources and their origins are listed in resources/tokenizers/NOTICE.md.
 const CLAUDE_JSON_BROTLI: &[u8] = include_bytes!("../../../resources/tokenizers/claude.json.br");
@@ -607,16 +609,20 @@ impl TokenizerRepository for MiktikTokenizerRepository {
         self.estimate_with(model, |tokenizer| tokenizer.estimate_tokens(text))
     }
 
-    fn estimate_text_prefixes(
+    fn estimate_prefixes(
         &self,
         model: &str,
+        mode: TokenPrefixMode,
         base: &str,
         suffixes: &[String],
         stop_at: Option<usize>,
     ) -> Result<Estimated<Vec<usize>>, DomainError> {
         self.estimate_with(model, |tokenizer| {
-            let framing_tokens = MessageFraming::of(tokenizer.model())
-                .map_or(0, |framing| framing.content_message());
+            let framing_tokens = match mode {
+                TokenPrefixMode::PlainText => 0,
+                TokenPrefixMode::MessageContent => MessageFraming::of(tokenizer.model())
+                    .map_or(0, |framing| framing.content_message()),
+            };
 
             // Empty text has no message around it, as the frontend counts it.
             let empty_prefixes = if base.is_empty() {
@@ -812,9 +818,11 @@ mod tests {
 
     use super::MiktikTokenizerRepository;
     use tt_adapter_http::HttpClientPool;
-    use tt_ports::repositories::tokenizer_repository::TokenizerRepository;
+    use tt_ports::repositories::tokenizer_repository::{TokenPrefixMode, TokenizerRepository};
 
     const TEST_USER_AGENT: &str = "TauriTavern/test";
+    const PREFIX_MODES: [TokenPrefixMode; 2] =
+        [TokenPrefixMode::PlainText, TokenPrefixMode::MessageContent];
 
     fn repository(cache_dir: &std::path::Path) -> MiktikTokenizerRepository {
         MiktikTokenizerRepository::new(
@@ -995,6 +1003,23 @@ mod tests {
             "an estimate of the fallback tokenizer says so"
         );
         assert!(!fallback.fallback);
+
+        let suffixes = [text.to_string(), " Another prefix.".to_string()];
+        for mode in PREFIX_MODES {
+            let estimate = repository
+                .estimate_prefixes("llama3", mode, "", &suffixes, None)
+                .unwrap();
+            let fallback = repository
+                .estimate_prefixes("gpt-4o", mode, "", &suffixes, None)
+                .unwrap();
+            assert_eq!(
+                estimate.value, fallback.value,
+                "fallback counts for {mode:?}"
+            );
+            assert!(estimate.fallback);
+            assert!(!fallback.fallback);
+        }
+
         assert!(
             exact.is_err(),
             "exact methods need the model's own tokenizer"
@@ -1045,6 +1070,7 @@ mod tests {
     async fn prefix_estimates_equal_the_estimate_of_each_prefix() {
         let temp = tempfile::tempdir().expect("create temp dir");
         let models = [
+            "gpt2",
             "gpt-4o",
             "gpt-3.5-turbo-0301",
             "claude",
@@ -1054,6 +1080,9 @@ mod tests {
         let repository = prepared(temp.path(), &models).await;
         let fragments = [
             "",
+            "she",
+            "l",
+            "l",
             "a",
             "bc",
             "  ",
@@ -1067,45 +1096,61 @@ mod tests {
             "<|not-a-special-token|>",
         ];
 
-        for model in models {
-            for base_index in 0..fragments.len() {
-                let base = fragments[..base_index].concat();
-                let suffixes = (0..32)
-                    .map(|index| fragments[(base_index + index) % fragments.len()].to_string())
-                    .collect::<Vec<_>>();
+        for base_index in 0..fragments.len() {
+            let base = fragments[..base_index].concat();
+            let suffixes = (0..32)
+                .map(|index| fragments[(base_index + index) % fragments.len()].to_string())
+                .collect::<Vec<_>>();
 
-                let mut content = base.clone();
-                let expected = suffixes
-                    .iter()
-                    .map(|suffix| {
-                        content.push_str(suffix);
-                        if content.is_empty() {
-                            return 0;
-                        }
-                        repository
-                            .estimate_messages(model, &[&[json!({ "content": content })]])
+            for model in models {
+                for mode in PREFIX_MODES {
+                    let mut content = base.clone();
+                    let expected = suffixes
+                        .iter()
+                        .map(|suffix| {
+                            content.push_str(suffix);
+                            match mode {
+                                TokenPrefixMode::PlainText => {
+                                    repository.estimate_text(model, &content).unwrap().value
+                                }
+                                TokenPrefixMode::MessageContent if content.is_empty() => 0,
+                                TokenPrefixMode::MessageContent => {
+                                    repository
+                                        .estimate_messages(
+                                            model,
+                                            &[&[json!({ "content": content })]],
+                                        )
+                                        .unwrap()
+                                        .value[0]
+                                }
+                            }
+                        })
+                        .collect::<Vec<_>>();
+
+                    for stop_at in [
+                        None,
+                        Some(0),
+                        Some(1),
+                        // With an empty base, "shel" can reach this limit and "shell" can fall below it.
+                        Some(expected[2]),
+                        Some(expected[20]),
+                    ] {
+                        let actual = repository
+                            .estimate_prefixes(model, mode, &base, &suffixes, stop_at)
                             .unwrap()
-                            .value[0]
-                    })
-                    .collect::<Vec<_>>();
-                let actual = repository
-                    .estimate_text_prefixes(model, &base, &suffixes, None)
-                    .unwrap()
-                    .value;
-                assert_eq!(actual, expected, "prefix estimates changed for {model}");
-
-                let stop_at = expected[20];
-                let stop_index = expected.iter().position(|&count| count >= stop_at).unwrap();
-                let mut stopped = expected.clone();
-                stopped[stop_index..].fill(expected[stop_index]);
-                assert_eq!(
-                    repository
-                        .estimate_text_prefixes(model, &base, &suffixes, Some(stop_at))
-                        .unwrap()
-                        .value,
-                    stopped,
-                    "prefix estimates did not stop for {model}"
-                );
+                            .value;
+                        let mut stopped = expected.clone();
+                        if let Some(index) = stop_at
+                            .and_then(|limit| expected.iter().position(|&count| count >= limit))
+                        {
+                            stopped[index..].fill(expected[index]);
+                        }
+                        assert_eq!(
+                            actual, stopped,
+                            "prefix estimates for {model} ({mode:?}, base={base:?}, stop_at={stop_at:?})"
+                        );
+                    }
+                }
             }
         }
     }

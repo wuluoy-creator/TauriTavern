@@ -421,7 +421,7 @@ pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
         super::tts_commands::tts_handle,
         // Tokenizer commands
         super::tokenizer_commands::count_openai_tokens_batch,
-        super::tokenizer_commands::count_openai_token_prefixes,
+        super::tokenizer_commands::count_token_prefixes,
         super::tokenizer_commands::count_text_tokens,
         super::tokenizer_commands::encode_tokens,
         super::tokenizer_commands::decode_tokens,

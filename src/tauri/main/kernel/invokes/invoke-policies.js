@@ -73,7 +73,7 @@ export function createHostInvokePolicies() {
             cacheTtlMs: 5_000,
             cacheLimit: 1,
         },
-        count_openai_token_prefixes: {
+        count_token_prefixes: {
             kind: 'dedupe',
             maxConcurrent: 1,
             key: exactTokenizerRequestKey,

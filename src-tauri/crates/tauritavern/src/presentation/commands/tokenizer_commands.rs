@@ -8,15 +8,15 @@ use crate::presentation::errors::CommandError;
 use tt_application::dto::tokenization_dto::{
     DecodeTokensRequestDto, DecodeTokensResponseDto, EncodeTokensRequestDto,
     EncodeTokensResponseDto, OpenAiLogitBiasRequestDto, OpenAiLogitBiasResponseDto,
-    OpenAiTokenCountBatchRequestDto, OpenAiTokenCountBatchResponseDto,
-    OpenAiTokenPrefixCountRequestDto, TextTokenCountRequestDto, TextTokenCountResponseDto,
+    OpenAiTokenCountBatchRequestDto, TextTokenCountRequestDto, TextTokenCountResponseDto,
+    TokenCountBatchResponseDto, TokenPrefixCountRequestDto,
 };
 
 #[tauri::command]
 pub async fn count_openai_tokens_batch(
     dto: OpenAiTokenCountBatchRequestDto,
     app_state: State<'_, Arc<AppState>>,
-) -> Result<OpenAiTokenCountBatchResponseDto, CommandError> {
+) -> Result<TokenCountBatchResponseDto, CommandError> {
     log_command("count_openai_tokens_batch");
 
     app_state
@@ -28,18 +28,18 @@ pub async fn count_openai_tokens_batch(
 }
 
 #[tauri::command]
-pub async fn count_openai_token_prefixes(
-    dto: OpenAiTokenPrefixCountRequestDto,
+pub async fn count_token_prefixes(
+    dto: TokenPrefixCountRequestDto,
     app_state: State<'_, Arc<AppState>>,
-) -> Result<OpenAiTokenCountBatchResponseDto, CommandError> {
-    log_command("count_openai_token_prefixes");
+) -> Result<TokenCountBatchResponseDto, CommandError> {
+    log_command("count_token_prefixes");
 
     app_state
         .services
         .tokenization_service
-        .count_openai_token_prefixes(dto)
+        .count_token_prefixes(dto)
         .await
-        .map_err(map_command_error("Failed to count OpenAI token prefixes"))
+        .map_err(map_command_error("Failed to count token prefixes"))
 }
 
 #[tauri::command]
