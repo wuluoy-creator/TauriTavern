@@ -75,17 +75,42 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Prepare debug signing
+        id: signing
         working-directory: src-tauri/crates/tauritavern/gen/android
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          ANDROID_DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD || secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
         run: |
+          : "${ANDROID_DEBUG_KEYSTORE_BASE64:?Missing ANDROID_DEBUG_KEYSTORE_BASE64 secret}"
+          : "${ANDROID_DEBUG_KEYSTORE_PASSWORD:?Missing ANDROID_DEBUG_KEYSTORE_PASSWORD secret}"
+          : "${ANDROID_DEBUG_KEY_ALIAS:?Missing ANDROID_DEBUG_KEY_ALIAS secret}"
+
+          umask 077
           android_user_home="$RUNNER_TEMP/tauritavern-android"
-          keystore="$android_user_home/debug.keystore"
+          source_keystore="$android_user_home/signing.keystore"
+          debug_keystore="$android_user_home/debug.keystore"
           mkdir -p "$android_user_home"
-          keytool -genkeypair -noprompt -storetype JKS -keystore "$keystore" \
-            -storepass android -keypass android -alias androiddebugkey \
-            -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=Android,C=US'
-          echo "ANDROID_USER_HOME=$android_user_home" >> "$GITHUB_ENV"
+          trap 'rm -f -- "$source_keystore"' EXIT
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$source_keystore"
+
+          certificate_sha256="$(keytool -exportcert -keystore "$source_keystore" \
+            -storepass:env ANDROID_DEBUG_KEYSTORE_PASSWORD -alias "$ANDROID_DEBUG_KEY_ALIAS" \
+            | sha256sum | cut -d ' ' -f 1)"
+          keytool -importkeystore -noprompt \
+            -srckeystore "$source_keystore" -srcalias "$ANDROID_DEBUG_KEY_ALIAS" \
+            -srcstorepass:env ANDROID_DEBUG_KEYSTORE_PASSWORD -srckeypass:env ANDROID_DEBUG_KEY_PASSWORD \
+            -destkeystore "$debug_keystore" -deststoretype JKS -destalias androiddebugkey \
+            -deststorepass android -destkeypass android
+          # keytool can report success after skipping an entry it could not import.
+          keytool -certreq -keystore "$debug_keystore" -alias androiddebugkey \
+            -storepass android -keypass android > /dev/null
+
+          printf 'certificate_sha256=%s\n' "$certificate_sha256" >> "$GITHUB_OUTPUT"
+          printf 'ANDROID_USER_HOME=%s\n' "$android_user_home" >> "$GITHUB_ENV"
           # Gradle reads the release signing properties even for debug builds.
-          printf 'keyAlias=androiddebugkey\npassword=android\nstoreFile=%s\n' "$keystore" > keystore.properties
+          printf 'keyAlias=androiddebugkey\npassword=android\nstoreFile=%s\n' "$debug_keystore" > keystore.properties
 
       - name: Build APK
         run: |
@@ -93,9 +118,18 @@ jobs:
             --config '{"bundle":{"android":{"debugApplicationIdSuffix":".debug"}}}' -- --locked
 
       - name: Verify APK
+        env:
+          EXPECTED_CERT_SHA256: ${{ steps.signing.outputs.certificate_sha256 }}
         run: |
           build_tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION"
-          "$build_tools/apksigner" verify --verbose "$APK_PATH"
+          signature_info="$("$build_tools/apksigner" verify --print-certs "$APK_PATH")"
+          apk_cert_sha256="$(sed -n 's/^Signer .* certificate SHA-256 digest: //p' <<< "$signature_info")"
+          if [[ -z "$apk_cert_sha256" || "${apk_cert_sha256,,}" != "$EXPECTED_CERT_SHA256" ]]; then
+            echo '::error::APK signing certificate does not match the configured debug keystore.'
+            exit 1
+          fi
+          printf 'APK signing certificate SHA-256: %s\n' "$apk_cert_sha256"
+
           package_name="$("$build_tools/aapt2" dump packagename "$APK_PATH")"
           if [[ "$package_name" != "com.tauritavern.client.debug" ]]; then
             echo "::error::Unexpected APK application ID: $package_name"
