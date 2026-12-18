@@ -1,11 +1,22 @@
 import { expect, onTestFinished, test } from '@rstest/core';
 // Fails when a command the browser host does not map, or an ST request the fixture does not serve,
 // breaks startup: add it in src/tauri/web-host/ (docs/CurrentState/WebHost.md).
-import { captureBrowserErrors, createFrontend } from '../helpers/frontend.mjs';
+import { captureBrowserErrors, createFrontend, importFrontend } from '../helpers/frontend.mjs';
 import { HOSTS } from '../helpers/host-identity.mjs';
 
-for (const identity of [HOSTS.windows, HOSTS.android]) {
-    test(`Web Host starts the ${identity.kind} app and opens its character chat`, async () => {
+test('Web Host rejects an invalid identity before installing the host', async () => {
+    const { installWebHost } = await importFrontend('tauri/web-host/install.js');
+    const identities = [undefined, { platform: 'unknown', kind: 'mobile' }, { platform: 'ios', kind: 'unknown' }];
+    const before = window.__TAURI__;
+    for (const identity of identities) {
+        expect(() => installWebHost({ identity })).toThrow(/Web Host identity/);
+    }
+    expect(window.__TAURITAVERN_HOST__).toBeUndefined();
+    expect(window.__TAURI__).toBe(before);
+});
+
+for (const identity of [HOSTS.ios, HOSTS.android]) {
+    test(`Web Host starts with ${identity.platform} behavior and opens its character chat`, async () => {
         const { window, fixture, load, startHost, close } = await createFrontend({ identity });
         const readSettings = () => JSON.parse(JSON.parse(fixture.backend.handle({
             method: 'POST', url: '/api/settings/get', headers: {}, body: '{}',

@@ -66,7 +66,6 @@ pub trait DataArchiveFileGateway: Send + Sync {
     fn prepare_import_archive(
         &self,
         archive_path: &Path,
-        archive_is_temporary: bool,
         job_id: &str,
     ) -> Result<ImportArchiveExecutionRequest, DomainError>;
     fn prepare_export_archive(

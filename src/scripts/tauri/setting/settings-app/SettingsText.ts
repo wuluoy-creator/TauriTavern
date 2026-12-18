@@ -7,7 +7,6 @@ import { formatBytes } from '../format-bytes.js';
 import type {
     ChatBackupStorageStats,
     DynamicThemeDraft,
-    SettingsDataRootState,
     SettingsOption,
     SettingsTranslate,
 } from './SettingsContract';
@@ -42,19 +41,6 @@ export function zstdCompressionHint(
     return { summary, before, saved: formatBytes(originalBytes - storedBytes), after };
 }
 
-export function dataRootSummary(dataRoot: SettingsDataRootState | null, tr: SettingsTranslate): string {
-    if (!dataRoot) {
-        return '';
-    }
-    if (dataRoot.migrationError) {
-        return tr('Data directory migration failed:');
-    }
-    if (dataRoot.migrationPending) {
-        return tr('Data directory migration is pending.');
-    }
-    return dataRoot.currentDataRoot;
-}
-
 /** Disclosure meta shows live state instead of a "click to expand" hint. */
 export function requestProxySummary(
     proxy: { enabled: boolean; url: string },
@@ -71,24 +57,4 @@ export function dynamicAppearanceSummary(theme: DynamicThemeDraft, tr: SettingsT
         ? [theme.dayTheme, theme.nightTheme].filter(Boolean).join(' / ') || tr('Enabled')
         : tr('Off');
     return `${themeSummary} · ${tr(theme.wallpaperEnabled ? 'Enabled' : 'Off')}`;
-}
-
-export function dataRootStatus(dataRoot: SettingsDataRootState | null, tr: SettingsTranslate): string {
-    if (!dataRoot) {
-        return '';
-    }
-    if (dataRoot.migrationError) {
-        return `${tr('Data directory migration failed:')} ${dataRoot.migrationError}`;
-    }
-    if (dataRoot.migrationPending) {
-        const configuredLine = dataRoot.configuredDataRoot
-            ? `${tr('Configured data directory:')} ${dataRoot.configuredDataRoot}`
-            : '';
-        const pendingLine = tr('Data directory migration is pending.');
-        return configuredLine ? `${configuredLine}\n${pendingLine}` : pendingLine;
-    }
-    if (dataRoot.configuredDataRoot && dataRoot.configuredDataRoot !== dataRoot.currentDataRoot) {
-        return `${tr('Configured data directory:')} ${dataRoot.configuredDataRoot}`;
-    }
-    return '';
 }

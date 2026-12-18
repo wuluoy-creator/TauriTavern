@@ -42,14 +42,13 @@ function harness() {
         cancel: () => Promise.resolve(), refresh: () => Promise.resolve(), loadOlder: () => Promise.resolve(), dispose: () => {},
     };
     const actions: AssistantActions = {
-        skill: { isDirectoryImportAvailable: () => true } as TauriTavernSkillApi,
+        skill: {} as TauriTavernSkillApi,
         models: { getSnapshot: () => models, subscribe: () => () => {} },
         supportsReasoningEffort: () => true, presetReasoningEffort: () => 'auto',
         presetContext: () => ({ context: 128_000, reply: 32_768 }), setPresetContext: () => Promise.resolve(),
         contentWidthPercent: 100, saveContentWidth: () => Promise.resolve(),
         copy: () => Promise.resolve(), openLink: () => Promise.resolve(), markdown: text => text,
         isMobile: () => true, shouldSendOnEnter: () => true,
-        isMobileHost: () => false,
         loadOptions: () => Promise.resolve({ presets: ['Agent'], tools: [], diagnostics: [], skills: [] }),
         readImage: () => Promise.reject(new Error('No image result')),
         readResult: () => Promise.reject(new Error('No external result')), openConnections: () => {},

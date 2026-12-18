@@ -85,14 +85,10 @@ async fn show_dialog(
         None => copy.warning.to_string(),
     };
 
-    let dialog = window.dialog().message(message);
-    // Without a parent the sheet goes to `NSApp.mainWindow`, which is unset while TauriTavern is
-    // inactive, and never appears.
-    #[cfg(desktop)]
-    let dialog = dialog.parent(window);
-
     let (sender, receiver) = oneshot::channel();
-    dialog
+    window
+        .dialog()
+        .message(message)
         .title(copy.title)
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::OkCancelCustom(

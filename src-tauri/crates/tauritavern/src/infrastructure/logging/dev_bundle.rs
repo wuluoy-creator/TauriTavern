@@ -378,12 +378,12 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{DevLogBundleInput, export_dev_log_bundle, redact_credentials};
-    use crate::infrastructure::paths::{RuntimeMode, RuntimePaths};
+    use crate::infrastructure::paths::RuntimePaths;
 
     #[test]
     fn exported_llm_api_meta_keeps_no_request_header_values() {
         let root = tempfile::tempdir().unwrap();
-        let runtime_paths = RuntimePaths::new(RuntimeMode::Standard, root.path().to_path_buf());
+        let runtime_paths = RuntimePaths::new(root.path().to_path_buf());
         std::fs::create_dir_all(&runtime_paths.log_root).unwrap();
         let meta = json!({
             "id": 7,

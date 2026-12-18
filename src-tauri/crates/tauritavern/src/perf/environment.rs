@@ -14,7 +14,7 @@ use crate::infrastructure::assets::{
     BundledResources, map_resource_error, normalize_resource_relative_path, read_resource_text,
 };
 use crate::infrastructure::logging::llm_api_logs::LlmApiLogStore;
-use crate::infrastructure::paths::{RuntimeMode, RuntimePaths};
+use crate::infrastructure::paths::RuntimePaths;
 use crate::presentation::commands as c;
 use tt_adapter_http::HttpClientPool;
 use tt_adapter_storage_core::commit_stage::PageGeneration;
@@ -49,6 +49,7 @@ pub(super) fn mock_app(
             c::settings_commands::get_sillytavern_settings,
             c::extension_commands::get_extensions,
             c::resource_bridge_commands::read_frontend_template,
+            c::resource_bridge_commands::read_frontend_extension_template,
             c::background_commands::get_all_backgrounds,
             c::image_metadata_commands::get_background_folders,
             c::background_commands::get_all_background_metadata,
@@ -98,7 +99,7 @@ pub(super) fn mock_app(
 
 /// Starts the backend as the app's launch does. `root` holds the data root at `root/data`.
 pub(super) async fn start_backend(app: &App<MockRuntime>, root: &Path) -> Result<(), String> {
-    let runtime_paths = RuntimePaths::new(RuntimeMode::Standard, root.to_path_buf());
+    let runtime_paths = RuntimePaths::new(root.to_path_buf());
     app.manage(Arc::new(SafeMode::register_launch(&runtime_paths.app_root)));
     let startup_profile =
         StartupProfile::load(&runtime_paths.data_root).map_err(|error| error.to_string())?;
@@ -146,7 +147,7 @@ impl RepositoryResources {
                 .map_err(|error| format!("{}: {error}", config_path.display()))?,
         )
         .map_err(|error| format!("{}: {error}", config_path.display()))?;
-        let mappings = config["bundle"]["resources"]
+        let mut mappings = config["bundle"]["resources"]
             .as_object()
             .ok_or_else(|| format!("{} maps no bundle resources", config_path.display()))?
             .iter()
@@ -156,7 +157,11 @@ impl RepositoryResources {
                     .ok_or("bundle resource target is not a string")?;
                 Ok((target.to_string(), config_dir.join(source)))
             })
-            .collect::<Result<_, String>>()?;
+            .collect::<Result<Vec<_>, String>>()?;
+        mappings.push((
+            "frontend-extensions/".into(),
+            repo.join("src/scripts/extensions"),
+        ));
         Ok(Self { mappings })
     }
 }
@@ -194,7 +199,6 @@ impl DataArchiveFileGateway for Detached {
     fn prepare_import_archive(
         &self,
         _archive_path: &Path,
-        _archive_is_temporary: bool,
         _job_id: &str,
     ) -> Result<ImportArchiveExecutionRequest, DomainError> {
         Err(unreachable_in_replay("Data archive import"))

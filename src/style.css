@@ -956,7 +956,7 @@ body .panelControlBar {
     display: none;
 }
 
-/* special case for desktop Safari to allow #sheld resizing */
+/* Leave space for the resize handle on wide, high-density screens with a fine pointer. */
 @media only screen and (min-width: 1024px) and (-webkit-min-device-pixel-ratio: 2) and (pointer: fine) {
     #form_sheld {
         margin-bottom: 4px;

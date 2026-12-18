@@ -37,7 +37,6 @@
 		0A136D3C56EBA2E178062E55 /* settings_service.rs */ = {isa = PBXFileReference; path = settings_service.rs; sourceTree = "<group>"; };
 		0A8AEAB7AC8823A5825440B5 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		0DA86F94FFF4C8350A1B0761 /* user_directory_repository.rs */ = {isa = PBXFileReference; path = user_directory_repository.rs; sourceTree = "<group>"; };
-		0E8FE11B05A79297C58B2E14 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
 		0EAA47B2FB8D9B35CD21AB1E /* third_party_endpoint.rs */ = {isa = PBXFileReference; path = third_party_endpoint.rs; sourceTree = "<group>"; };
 		0EC30CFC6B5C111078844B4F /* update_commands.rs */ = {isa = PBXFileReference; path = update_commands.rs; sourceTree = "<group>"; };
 		0FDED3304D319372F81AFBC3 /* avatar.rs */ = {isa = PBXFileReference; path = avatar.rs; sourceTree = "<group>"; };
@@ -440,7 +439,6 @@
 			children = (
 				317AF0CAE2653B7A00693368 /* app.rs */,
 				FBB24F6D33C21A2FCB072830 /* lib.rs */,
-				0E8FE11B05A79297C58B2E14 /* main.rs */,
 				C8C52A8F2AA2ADA447ACB21D /* app */,
 				E04329F31E8FA4EED75424D6 /* application */,
 				59F1A33B1DE74CDDCA1254CB /* domain */,

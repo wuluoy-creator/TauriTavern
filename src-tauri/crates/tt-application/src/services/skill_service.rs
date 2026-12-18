@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::path::Path;
 use std::sync::Arc;
 
 use sha2::{Digest, Sha256};
@@ -71,17 +70,6 @@ impl SkillService {
         input: SkillImportInput,
     ) -> Result<Vec<SkillImportInput>, ApplicationError> {
         Ok(self.repository.discover_imports(input).await?)
-    }
-
-    pub async fn copy_import_directory(
-        &self,
-        source: &Path,
-        destination: &Path,
-    ) -> Result<(), ApplicationError> {
-        Ok(self
-            .repository
-            .copy_import_directory(source, destination)
-            .await?)
     }
 
     pub async fn discard_import_archive(&self, path: &str) -> Result<(), ApplicationError> {
@@ -429,14 +417,6 @@ mod tests {
             unreachable!("not needed for resolver tests")
         }
 
-        async fn copy_import_directory(
-            &self,
-            _source: &Path,
-            _destination: &Path,
-        ) -> Result<(), DomainError> {
-            unreachable!("not needed for resolver tests")
-        }
-
         async fn discard_import_archive(&self, _path: &str) -> Result<(), DomainError> {
             unreachable!("not needed for resolver tests")
         }
@@ -563,7 +543,7 @@ mod tests {
         async fn fetch_to_file(
             &self,
             _url: Url,
-            _path: &Path,
+            _path: &std::path::Path,
             _sources: &dyn DownloadSources,
         ) -> Result<DownloadedFile, DomainError> {
             unimplemented!("not used by these tests")

@@ -1,17 +1,13 @@
 // @ts-check
 
-/** @typedef {'windows' | 'macos' | 'linux' | 'android' | 'ios' | 'ohos'} HostPlatform */
-/** @typedef {{ platform: HostPlatform, kind: 'desktop' | 'mobile' }} HostIdentity */
+/** @typedef {'android' | 'ios'} HostPlatform */
+/** @typedef {{ platform: HostPlatform, kind: 'mobile' }} HostIdentity */
 
-/** @returns {Readonly<HostIdentity>} */
-function identity() {
+/** @returns {HostPlatform} */
+export function hostPlatform() {
     const value = globalThis.__TAURITAVERN_HOST__;
     if (!value) {
         throw new Error('TauriTavern host identity is missing');
     }
-    return value;
+    return value.platform;
 }
-
-export function hostPlatform() { return identity().platform; }
-export function isMobileHost() { return identity().kind === 'mobile'; }
-export function isDesktopHost() { return identity().kind === 'desktop'; }

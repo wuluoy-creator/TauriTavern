@@ -44,7 +44,6 @@ function runAudit(label, command, args, cwd) {
         cwd,
         encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,
-        shell: process.platform === 'win32',
     });
     if (result.error) {
         throw new Error(`${label} could not start: ${result.error.message}`);

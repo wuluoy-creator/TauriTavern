@@ -28,7 +28,6 @@
       "zstd_compression_enabled": false
     },
     "chat_virtualization_enabled": false,
-    "close_to_tray_on_close": true,
     "codemirror_editor_enabled": true,
     "cold_swipes_enabled": false,
     "dev": {

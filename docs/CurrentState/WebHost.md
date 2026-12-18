@@ -27,7 +27,7 @@ stable 与 canary 的 GitHub Release 提供 web 发行物：
 import { installWebHost } from '/tauri/web-host/install.js';
 
 const host = installWebHost({
-    identity: { platform: 'windows', kind: 'desktop' },
+    identity: { platform: 'ios', kind: 'mobile' },
     backend: { handle(request) { /* 同步返回 ST HTTP 响应 */ } },
     store: {
         load() { /* 同步返回之前保存的文档，第一次为 null */ },
@@ -36,7 +36,7 @@ const host = installWebHost({
 });
 ```
 
-- 在 `init.js` 之前调用。调用返回时，`window.__TAURI__` 与冻结的宿主身份都已就绪。`identity` 只能是真实平台，取值与原生相同。
+- 在 `init.js` 之前调用。调用返回时，`window.__TAURI__` 与冻结的宿主身份都已就绪。`identity` 要显式选择要模拟的宿主：`{ platform: 'android' | 'ios', kind: 'mobile' }`。与运行浏览器的系统无关。
 - TT 页面可以运行在嵌入方的 iframe 里。
 - 三个端口都同步返回：
   - `backend.handle({ method, url, headers, body })` 按 ST 的 HTTP 语义处理请求，返回 `{ status, headers, body }`：
@@ -101,14 +101,13 @@ const host = installWebHost({
 其余命令和 `core.convertFileSrc` 一律以 `{ Unsupported: message }` 拒绝：
 - 不在范围内的：Agent 运行、MCP 与 extension store 的其他操作、同步、扫码、原生分享与导出、剪贴板、外部打开、更新安装、群聊与 cold swipe 资源、原生截图 `capture_content_viewport`。
 - 调用方自己能处理失败的命令不实现，例如 token 计数（ST 改用估算）和启动时的更新检查（跳过）。
-- 桌面窗口的 `isFullscreen()` 返回 `false`，`setFullscreen()` 不支持。
 
 ## 实现要点
 
 **设置提交**
 - revision 是后端当前设置字符串的 SHA-256。比较 revision 与写入在同一次同步调用里完成；两个页面先后基于同一版本保存时，后到的一方收到 `{ Conflict: message }`。
 - 提交里的 `power_user.personas` 与 `persona_descriptions` 只包含有变化的 Persona，没有提到的不表示删除。Web Host 保留后端里其余的 Persona，用提交的记录整条替换对应的 ID，再保存完整的 ST 设置。Persona 与 ST 设置之间的转换和前端共用 `tauri/main/kernel/persona-projection.js`。
-- 分块编码与原生相同：Android 用 `chunk-encoding: base64`，其他平台直接传字节。协议常量与内核共用 `tauri/main/kernel/byte-protocol.js`。
+- 分块契约与原生相同：Android 每帧 256 KiB，用 `chunk-encoding: base64`；iOS 每帧 1 MiB，直接传字节。协议常量与内核共用 `tauri/main/kernel/byte-protocol.js`。
 - 设置、聊天、世界书与扩展存储共用 `protocols/byte-commit.js` 的分块会话机制。
 
 **聊天提交**。完整 payload 编码为 JSONL；metadata 提交只替换 header 的 `chat_metadata`；metadata extension 替换对应命名空间，`null` 删除它。TT 在已有 integrity 时要求新值完全匹配，省略也拒绝，不匹配返回 `{ BadRequest: 'integrity' }`。完整 payload 的 `force` 原样传给 ST，metadata 提交用 `false`；不强制保存时，ST 会拒绝覆盖首行已损坏的聊天文件。

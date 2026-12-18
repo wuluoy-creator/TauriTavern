@@ -576,7 +576,7 @@ mod tests {
         let temp = tempfile::tempdir().expect("create temp dir");
         let store = LanPeerStore::new(
             temp.path().to_path_buf(),
-            tt_contracts::host::HostPlatform::Linux,
+            tt_contracts::host::HostPlatform::Android,
         );
         let handle = spawn_lan_sync_server(
             "127.0.0.1:0".parse().unwrap(),
@@ -640,7 +640,7 @@ mod tests {
         store.set_device_name("书房 Mac").await.unwrap();
         let reloaded = LanPeerStore::new(
             temp.path().to_path_buf(),
-            tt_contracts::host::HostPlatform::Linux,
+            tt_contracts::host::HostPlatform::Android,
         )
         .load_or_create_identity()
         .await
@@ -655,7 +655,7 @@ mod tests {
             let device = pairing.probe_device(&base_url, pin).await.unwrap();
             assert_eq!(device.device_name, "书房 Mac");
             assert_eq!(device.device_id, before.device_id);
-            assert_eq!(device.platform.as_deref(), Some("linux"));
+            assert_eq!(device.platform.as_deref(), Some("android"));
             assert_eq!(device.spki_sha256, handle.spki_sha256);
         }
         assert!(
@@ -704,7 +704,7 @@ mod tests {
         let temp = tempfile::tempdir().expect("create temp dir");
         let store = LanPeerStore::new(
             temp.path().to_path_buf(),
-            tt_contracts::host::HostPlatform::Linux,
+            tt_contracts::host::HostPlatform::Android,
         );
         let identity = store
             .load_or_create_identity()
@@ -774,7 +774,7 @@ mod tests {
         assert!(response.granted_permissions.mirror_delete);
         assert!(!response.granted_permissions.write);
         assert_eq!(response.server_device_name, identity.device_name);
-        assert_eq!(response.server_device_platform.as_deref(), Some("linux"));
+        assert_eq!(response.server_device_platform.as_deref(), Some("android"));
 
         {
             let requests = inbound.requests.lock().expect("pairing request lock");
@@ -848,7 +848,7 @@ mod tests {
         .await
         .expect("write source file");
 
-        let store = LanPeerStore::new(sync_root.clone(), tt_contracts::host::HostPlatform::Linux);
+        let store = LanPeerStore::new(sync_root.clone(), tt_contracts::host::HostPlatform::Android);
         let peer_device_id =
             DeviceId::new("550e8400-e29b-41d4-a716-446655440001".to_string()).unwrap();
         let peer_seed = URL_SAFE_NO_PAD.encode([3u8; 32]);

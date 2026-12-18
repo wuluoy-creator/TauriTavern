@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use tt_contracts::host::HostKind;
 use tt_ports::database::DatabaseFileAccess;
 
 use async_trait::async_trait;
@@ -25,8 +24,10 @@ use tt_contracts::sync::{
 use tt_domain::errors::DomainError;
 use tt_ports::sync::{SyncJobEventPublisher, SyncJobExecutor};
 
+const LAN_PULL_FILE_CONCURRENCY: usize = 2;
+const TT_SYNC_FILE_CONCURRENCY: usize = 8;
+
 pub struct InfrastructureSyncJobExecutor {
-    host_kind: HostKind,
     lan_sync_root: std::path::PathBuf,
     events: Arc<dyn SyncJobEventPublisher>,
     lan_peer_store: LanPeerStore,
@@ -48,7 +49,6 @@ impl InfrastructureSyncJobExecutor {
         tt_runtime: Arc<TtSyncRuntime>,
         product_user_agent: impl Into<String>,
         database: Arc<dyn DatabaseFileAccess>,
-        host_kind: HostKind,
     ) -> Self {
         let product_user_agent = product_user_agent.into();
         assert!(
@@ -57,7 +57,6 @@ impl InfrastructureSyncJobExecutor {
         );
 
         Self {
-            host_kind,
             database,
             lan_sync_root,
             events,
@@ -95,11 +94,7 @@ impl InfrastructureSyncJobExecutor {
         let observer = SyncJobProgressObserver::new(self.events.clone(), job.context());
         let result = engine
             .pull(
-                client_options(
-                    mode,
-                    options,
-                    sync_transfer::default_transfer_concurrency(self.host_kind),
-                ),
+                client_options(mode, options, LAN_PULL_FILE_CONCURRENCY),
                 &observer,
             )
             .await;
@@ -165,7 +160,7 @@ impl InfrastructureSyncJobExecutor {
         let observer = SyncJobProgressObserver::new(self.events.clone(), job.context());
         let result = engine
             .pull(
-                client_options(mode, options, tt_sync_transfer_concurrency(self.host_kind)),
+                client_options(mode, options, TT_SYNC_FILE_CONCURRENCY),
                 &observer,
             )
             .await;
@@ -225,7 +220,7 @@ impl InfrastructureSyncJobExecutor {
         let observer = SyncJobProgressObserver::new(self.events.clone(), job.context());
         let result = engine
             .direct_push(
-                client_options(mode, options, tt_sync_transfer_concurrency(self.host_kind)),
+                client_options(mode, options, TT_SYNC_FILE_CONCURRENCY),
                 &observer,
             )
             .await;
@@ -328,13 +323,6 @@ fn client_options(
     client_options.require_bundle_zstd = options.require_bundle_zstd;
     client_options.file_concurrency = file_concurrency;
     client_options
-}
-
-fn tt_sync_transfer_concurrency(kind: HostKind) -> usize {
-    match kind {
-        HostKind::Mobile => 8,
-        HostKind::Desktop => 16,
-    }
 }
 
 fn execution_report(report: ClientSyncReport) -> SyncExecutionReport {

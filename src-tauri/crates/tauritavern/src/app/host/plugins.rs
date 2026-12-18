@@ -12,24 +12,12 @@ use tauri::{
     webview::PageLoadPayload,
 };
 
-#[cfg(desktop)]
-use crate::presentation::main_window_presenter::present_main_window_from_app;
 #[cfg(any(dev, debug_assertions))]
 use crate::presentation::web_resources::dev_protocol_endpoint::{
     dev_protocol_task_error_response, handle_dev_protocol_request,
 };
 
 pub(super) fn install<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
-    #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-        if let Err(error) = present_main_window_from_app(app) {
-            tracing::warn!("Failed to present main window for secondary instance: {error}");
-        }
-    }));
-
-    // Keep the remaining cross-platform plugins together and cfg-gated plugins local to this file.
-    // Moving desktop/mobile plugins into setup would make capability availability
-    // depend on runtime initialization order instead of Builder construction.
     let builder = builder
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(DialogPlugin(tauri_plugin_dialog::init()))
@@ -37,11 +25,9 @@ pub(super) fn install<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init());
 
-    #[cfg(any(target_os = "android", target_env = "ohos"))]
-    let builder = builder.plugin(crate::platform::window_layout::plugin());
-
     #[cfg(target_os = "android")]
     let builder = builder
+        .plugin(crate::platform::window_layout::plugin())
         .plugin(crate::platform::generation_background::plugin())
         .plugin(crate::platform::lan_discovery::plugin())
         .plugin(crate::platform::file_transfer::plugin())
@@ -50,7 +36,6 @@ pub(super) fn install<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<
     #[cfg(feature = "devtools-pilot")]
     let builder = builder.plugin(tauri_plugin_pilot::init());
 
-    #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
 
     #[cfg(any(dev, debug_assertions))]

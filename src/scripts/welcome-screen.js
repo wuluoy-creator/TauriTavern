@@ -34,7 +34,6 @@ import {
 } from '../script.js';
 import { getListThumbnailUrl } from './tauri/list-thumbnails.js';
 import { getRegexedString, regex_placement } from './extensions/regex/engine.js';
-import { ChatInputFocusIntent, focusChatInput } from './chat-input-focus.js';
 import { deleteGroupChat, getGroupAvatar, groups, is_group_generating, openGroupById } from './group-chats.js';
 import { t } from './i18n.js';
 import { captureFocus, setAriaRelation } from './dom-handlers.js';
@@ -408,7 +407,6 @@ async function createWelcomePanel(chats, expand = false) {
     fragment.querySelectorAll('button.openTemporaryChat').forEach((button) => {
         button.addEventListener('click', async () => {
             await newAssistantChat({ temporary: true });
-            focusChatInput(ChatInputFocusIntent.NAVIGATION);
         });
     });
     fragment.querySelectorAll('.recentChat.group').forEach((groupChat) => {

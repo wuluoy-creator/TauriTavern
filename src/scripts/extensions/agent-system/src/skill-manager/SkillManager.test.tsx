@@ -4,6 +4,7 @@ import { StrictMode, useState } from 'react';
 import { EditorView } from '@codemirror/view';
 
 import { createFrontend } from '../../../../../../tests/helpers/frontend.mjs';
+import { HOSTS } from '../../../../../../tests/helpers/host-identity.mjs';
 import { SkillManager } from './SkillManager';
 import { CodeMirrorTextarea } from '../CodeMirrorTextarea';
 import * as hostApi from '../host-api';
@@ -18,7 +19,7 @@ import { ensureSkillManagerContainer } from './settings-entry';
 type EditorRuntime = typeof import('../../../../tauri/codemirror-editor.js');
 
 // The host editor runtime runs in the application; the editors it mounts must live in the application's document.
-const frontend = await createFrontend();
+const frontend = await createFrontend({ identity: HOSTS.android });
 afterAll(frontend.close);
 await frontend.startHost();
 await frontend.load('script.js');
@@ -85,7 +86,6 @@ function createViewController() {
             skill: skill('writer'), files: [file], loading: false, expandedFolders: {},
         },
         fileViewer: { id: 1, file: readFile() },
-        supportsDirectoryImport: true,
     };
     const listeners = new Set<() => void>();
     const update = (patch: Partial<SkillManagerSnapshot>) => {
@@ -104,7 +104,6 @@ function createViewController() {
         openImportScopeDialog: noop,
         openMoveScopeDialog: noop,
         setScopeDialogTarget: noop,
-        setScopeImportKind: noop,
         closeScopeDialog: () => update({ scopeDialog: { mode: '' } }),
         confirmScopeDialog: noop,
         setSourceContent: noop,

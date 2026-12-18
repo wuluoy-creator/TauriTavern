@@ -5,7 +5,7 @@
 核心结论：
 
 - **profile 可被导入覆盖**：用户导入/覆盖 `tauritavern-settings.json` 后，必须能改变 profile 与 capability 边界（允许“导入后重启生效”）。
-- **iOS-only 生效**：非 iOS/iPadOS 平台忽略 `ios_policy`（不解析、不校验、不参与裁剪），避免 iOS policy 配置错误拖垮桌面端。
+- **iOS-only 生效**：Android 忽略 `ios_policy`，不解析、不校验，也不参与裁剪。
 - **fail-fast**：iOS/iPadOS 上 policy schema/keys/allowlist 一旦非法，启动期直接失败；能力被禁用时，相关命令/服务明确拒绝，不做 silent noop。
 - **无编译期 HardPolicy**：构建时只注入“出厂默认 profile”，用户始终可通过导入 settings 覆盖/解锁。
 
@@ -27,7 +27,7 @@
 - 读取/写入：`src-tauri/crates/tt-adapter-storage-core/src/repositories/file_settings_repository.rs`
 - Settings 模型：`src-tauri/crates/tt-domain/src/models/settings.rs`
 
-> 选择 raw JSON 的原因：允许桌面端加载来自 iOS 的 settings（即使未来 iOS policy schema 演进），同时让 iOS 端在运行时严格校验并 fail-fast。
+> 选择 raw JSON 的原因：允许 Android 加载来自 iOS 的 settings（即使未来 iOS policy schema 演进），同时让 iOS 端在运行时严格校验并 fail-fast。
 
 ### 1.2 v1 最小 JSON 结构（严格校验）
 
@@ -268,5 +268,5 @@ Stable 与 Canary 的普通自签 IPA 注入 `full`；额外生成、带 `-TestF
 
 1. 新增/调整能力时，先改 `src-tauri/crates/tt-domain/src/ios_policy.rs`（capability key + baseline + overrides），再落裁决点与 UI 投影；禁止直接在 UI 到处加 `if (profile === ...)`。
 2. iOS 上拒绝 silent fallback：策略非法/能力禁用必须“明确失败或明确拒绝”，避免后续难排查。
-3. 非 iOS 平台必须继续 **忽略** `ios_policy`，防止跨平台 settings 导入把桌面端拖死。
+3. Android 继续 **忽略** `ios_policy`，以便读取来自 iOS 的设置。
 4. `tt-domain` 不读取编译目标；适用范围与出厂 profile 由 host 传入。

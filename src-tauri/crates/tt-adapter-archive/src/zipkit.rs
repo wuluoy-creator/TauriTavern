@@ -158,10 +158,6 @@ fn enclosed_name_from_str(name: &str) -> Option<PathBuf> {
                 if segment.contains(['/', '\\']) {
                     return None;
                 }
-                #[cfg(windows)]
-                if is_windows_invalid_component(segment) {
-                    return None;
-                }
                 depth += 1;
                 out_path.push(segment);
             }
@@ -199,37 +195,4 @@ fn split_drive_prefix(segment: &str) -> [Option<Utf8WindowsComponent<'_>>; 2] {
         rest => Some(Utf8WindowsComponent::Normal(rest)),
     };
     [prefix, rest]
-}
-
-#[cfg(windows)]
-fn is_windows_invalid_component(segment: &str) -> bool {
-    segment.is_empty()
-        || segment.encode_utf16().count() > 255
-        || segment.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*'])
-        || segment
-            .chars()
-            .any(|character| character.is_ascii_control())
-        || segment.ends_with(['.', ' '])
-        || is_windows_reserved_device_name(segment)
-}
-
-#[cfg(windows)]
-fn is_windows_reserved_device_name(segment: &str) -> bool {
-    let Some(stem) = segment.split(['.', ':']).next() else {
-        return false;
-    };
-    let stem = stem.trim_end_matches([' ', '.']).to_ascii_uppercase();
-    if matches!(
-        stem.as_str(),
-        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" | "CLOCK$" | "CONFIG$"
-    ) {
-        return true;
-    }
-    let mut chars = stem.chars();
-    let prefix: String = chars.by_ref().take(3).collect();
-    matches!(prefix.as_str(), "COM" | "LPT")
-        && matches!(
-            (chars.next(), chars.next()),
-            (Some('1'..='9' | '¹' | '²' | '³' | '⁴'..='⁹'), None)
-        )
 }

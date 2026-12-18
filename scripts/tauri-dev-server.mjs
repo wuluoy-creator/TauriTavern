@@ -221,7 +221,6 @@ function scheduleReload() {
 }
 
 async function watchFrontend() {
-    // The native Windows backend excludes last-access notifications.
     const watcher = await subscribe(frontendRoot, (error, events) => {
         if (error) {
             console.error(error);

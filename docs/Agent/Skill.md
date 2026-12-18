@@ -27,7 +27,7 @@ description: 检查场景中的人物动机与叙事衔接。
 
 ## 安装与作用域
 
-Skill Manager 可从目录或 ZIP 递归发现 Skill，逐项预览和安装；支持一次选择多个来源。角色卡和预设也可以携带 Skill。导出得到包含原始文件的 ZIP。
+Skill Manager 可从 ZIP 归档递归发现 Skill，逐项预览和安装；支持一次选择多个来源。角色卡和预设也可以携带 Skill。导出得到包含原始文件的 ZIP。
 
 用户安装的 Skill 可以属于全局、预设、Profile 或角色。Chat 运行时按 `global → preset → profile → character` 解析；Session 按 `builtin → profile` 解析。`builtin` 是随应用分发的只读知识包，不进入 Skill Manager 或嵌入资源列表。同名 Skill 由靠后的作用域覆盖，再按 Profile 的 `skills.visible` 和 `deny` 筛选。
 

@@ -19,6 +19,7 @@ pub mod chat_swipe_commands;
 mod chunk_body;
 pub mod content_commands;
 pub mod cors_proxy_commands;
+#[cfg(mobile)]
 pub mod data_archive_commands;
 pub mod database_commands;
 pub mod dev_logging_commands;
@@ -26,6 +27,7 @@ pub mod extension_commands;
 pub mod extension_store_commands;
 pub mod file_commands;
 pub mod file_staging_commands;
+#[cfg(mobile)]
 pub mod file_transfer_commands;
 pub mod generation_commands;
 pub mod group_chat_api_commands;
@@ -43,11 +45,10 @@ pub mod mcp_commands;
 pub mod preset_commands;
 pub mod provider_metadata_commands;
 pub mod quick_reply_commands;
+#[cfg(mobile)]
 pub mod registry;
 mod request_proxy;
 pub mod resource_bridge_commands;
-#[cfg(desktop)]
-pub mod runtime_paths_commands;
 pub mod safe_mode_commands;
 pub mod searxng_search_commands;
 pub mod secret_commands;
@@ -68,5 +69,6 @@ pub mod update_commands;
 pub mod user_commands;
 mod user_endpoint_access;
 pub mod vector_commands;
+#[cfg(mobile)]
 pub mod window_layout_commands;
 pub mod world_info_commands;

@@ -5,17 +5,17 @@ import { expect, test } from '@rstest/core';
 import type { SyncNearbyDevice } from './SyncContract';
 import { createFakes, handles, mountMain } from './SyncMainTestHarness';
 
-test('nearby updates keep the draft and pair a device by identity', async () => {
+test('nearby updates keep the draft and pair a device with an unrecognized platform', async () => {
     const fakes = createFakes();
     fakes.snapshot.status.running = false;
     const device: SyncNearbyDevice = {
-        id: 'nearby-tablet', name: 'My Tablet', platform: 'android', baseUrls: ['https://192.168.1.3:4567'],
+        id: 'nearby-tablet', name: 'My Tablet', platform: 'unknown', baseUrls: ['https://192.168.1.3:4567'],
     };
     const pairedIds: string[] = [];
     fakes.client.pairLanDevice = (id) => {
         pairedIds.push(id);
         fakes.snapshot.devices.push({
-            type: 'lan', platform: 'android', alias: '', id, name: device.name,
+            type: 'lan', platform: device.platform, alias: '', id, name: device.name,
             lastKnownAddress: 'https://192.168.1.3:4567', lastSyncMs: null,
         });
         fakes.snapshot.status.running = true;
@@ -35,6 +35,7 @@ test('nearby updates keep the draft and pair a device by identity', async () => 
     expect(fakes.events.filter(event => event === 'loadState')).toHaveLength(1);
     expect(view.getAllByText('My Phone')).toHaveLength(1);
     expect(view.getByText('Online')).toBeTruthy();
+    expect(view.getByRole('img', { name: 'Device' })).toBeTruthy();
 
     await userEvent.setup().click(view.getByRole('button', { name: 'Pair My Tablet' }));
     await waitFor(() => expect(pairedIds).toEqual(['nearby-tablet']));

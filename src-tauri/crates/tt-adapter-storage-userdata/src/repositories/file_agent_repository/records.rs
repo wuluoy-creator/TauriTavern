@@ -8,10 +8,7 @@ use tokio::sync::RwLock;
 use tt_adapter_storage_core::file_system::{persist_json_file, read_json_file, write_json_file};
 use tt_domain::errors::DomainError;
 
-/// The repository's JSON records.
-///
-/// On Windows, a rename that replaces a file someone holds open can leave its name missing
-/// for milliseconds, so a save waits for readers and holds new ones back.
+/// Coordinates saves with repository reads and listings.
 #[derive(Default)]
 pub(super) struct Records {
     lock: RwLock<()>,

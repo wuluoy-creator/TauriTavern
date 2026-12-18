@@ -1,6 +1,5 @@
 // Measures this tree: builds the frontend, runs the frontend layer, and replays its host calls through the backend
-// layer. A measurement has the shape of baseline.json. `node tests/perf/measure.mjs <file>` writes one, which is
-// how a worktree of another revision measures itself.
+// layer. `node tests/perf/measure.mjs <file>` writes both measurements.
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
@@ -14,7 +13,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 
 /** Measures both layers; the backend builds with the Rust release `rust`, or the default toolchain. */
 export async function measure({ rust } = {}) {
-    execFileSync('pnpm', ['run', 'web:build'], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+    execFileSync('pnpm', ['run', 'web:build'], { cwd: root, stdio: 'inherit' });
     const frontend = await measureFrontend();
     // The backend replays the frontend's host calls over the data they were made against; both stay in out/.
     const inputs = path.join(root, 'tests/perf/out');

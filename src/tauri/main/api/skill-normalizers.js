@@ -119,7 +119,7 @@ export function normalizeSkillImportInput(value) {
         };
     }
 
-    if (kind === 'directory' || kind === 'archiveFile') {
+    if (kind === 'archiveFile') {
         /** @type {Record<string, any>} */
         const output = {
             kind,

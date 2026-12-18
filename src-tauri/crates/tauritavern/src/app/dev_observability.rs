@@ -90,8 +90,7 @@ impl DevObservabilityHub {
         let backend_tail = self.tail_backend_logs(800);
         let meta = DevLogBundleMeta {
             exported_at: chrono::Utc::now().to_rfc3339(),
-            os: crate::platform::identity::HOST_IDENTITY
-                .platform
+            os: crate::platform::identity::HOST_PLATFORM
                 .as_str()
                 .to_string(),
             arch: std::env::consts::ARCH.to_string(),

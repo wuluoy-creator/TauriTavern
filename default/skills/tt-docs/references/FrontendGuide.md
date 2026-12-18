@@ -33,22 +33,21 @@
 
 ### 2.1 宿主身份
 
-宿主身份 `{ platform, kind }` 由 Rust 按编译目标生成（契约见 `docs/FrontendHostContract.md` §2.2）。前端只通过 `src/scripts/util/host-identity.js` 读取：`hostPlatform()` 返回平台，`isMobileHost()` / `isDesktopHost()` 返回宿主类别。测试由 harness 安装身份。
+宿主身份 `{ platform, kind: 'mobile' }` 由 Rust 按编译目标生成（契约见 `docs/FrontendHostContract.md` §2.2）。前端只通过 `src/scripts/util/host-identity.js` 的 `hostPlatform()` 读取平台。测试由 harness 安装身份。
 
 与平台有关的判断，先分清在问什么：
 
 | 问题 | 依据 | 例子 |
 | --- | --- | --- |
-| 宿主属于哪一类外壳 | `isMobileHost()` / `isDesktopHost()` | 移动端兼容层、F11 全屏、数据目录选择、软键盘相关的自动聚焦 |
-| 选用哪个平台的实现，或某个平台独有的问题 | `hostPlatform()` | Windows 托盘、Android WebView 的剪贴板与 IME |
+| 选用哪个平台的实现，或某个平台独有的问题 | `hostPlatform()` | Android WebView 的剪贴板与 IPC 字节编码 |
 | 可选能力是否存在 | 插件、原生桥或 DOM API 本身 | 扫码插件、Android 原生桥 |
 | 屏幕与交互形态 | 上游 Bowser `isMobile()`、CSS 媒体查询 | select2、MovingUI、`{{isMobile}}` |
 
 约束：
 
-- 不用 UA、`navigator.platform` 或 `maxTouchPoints` 推断宿主：iPadOS 报告为 Macintosh，OpenHarmony 的 UA 不含 Android。
-- 用正向条件表达类别，不用 `!android && !ios` 代表桌面。为每个平台选择实现时，`switch` 列出全部平台，`default` 抛错；某个平台独有的处理用正向判断即可。
-- 上游 Bowser `isMobile()` 与 CSS 媒体查询属于上游布局语义，保持不变。规则同时取决于宿主类别与窗口方向时（如聊天宽度），组合 `isMobileHost()` 与 `util/window-layout.js` 的 `isWindowPortrait()`。
+- 不用 UA、`navigator.platform` 或 `maxTouchPoints` 推断宿主；iPadOS 的 UA 也可能报告为 Macintosh。
+- 为每个平台选择实现时，`switch` 列出 Android 和 iOS，`default` 抛错；某个平台独有的处理用正向判断。
+- 上游 Bowser `isMobile()` 与 CSS 媒体查询仍用于响应式布局。窗口方向从 `util/window-layout.js` 读取。
 
 `pnpm run check:platform`（已接入 `pnpm run check`）检查以上约束，报错指向本节。
 
@@ -223,7 +222,7 @@ src/
 - 源 textarea 是编辑器的事实来源：值、只读状态与名称（`getEditorName()` 从标签得出）都取自它；描述直接引用源的 `aria-describedby` 元素（element reflection 可以跨出 shadow root），随这些元素的文字变化。编辑器通过 `onChange` 通知改动，调用方需要文本时用 `flush()` 写回源 textarea，`flush({ input: true })` 还会在源上派发 `input`，沿用原有的处理链。源的 `disabled`/`readOnly` 或标签改变后，调用方用 `updateReadOnly()` / `updateName()` 原位更新。
 - 外壳 `.tt-codemirror-editor` 接管源 textarea 的盒子（含 `flex` 与 `min-height`）。读取尺寸时不排版源文本，除非源的高度由内容决定（`field-sizing: content`）。挂载等调用方当前的同步工作结束后进行（例如抽屉显示出源 textarea）；编辑器包已加载时，挂载在下一帧之前完成：编辑器在页面外建好后一次性放入，源 textarea 不会单独渲染。全屏结束后恢复用户调整过的尺寸。
 - 源 textarea 可调整大小时，编辑器在右下角画自己的拖动块，按源的 `resize` 方向调整外壳，每帧最多写一次尺寸。外壳不用 CSS `resize`，因为 WebKit 中 CodeMirror 的定位层会挡住外壳的拖动角。拖动过的外壳退出 flex 伸缩，否则 flex 会忽略拖出的高度。
-- 编辑器 DOM 的位置随引擎而定，判断集中在 `codemirror-editor.js`。Chromium 宿主（Windows、Android、OpenHarmony）把它放在外壳的 open shadow root 中：Blink 每次 DOM 变化都会重查编辑器外围的 `:has()` 锚点，隔离后页面选择器既不匹配它，也不会因它重算样式。WebKit 宿主（macOS、iOS、Linux）把它留在页面中：在 WebKit 的 shadow root 里，替换一段延伸到最后一行的选区的编辑，会把页面内容拉进编辑器。页面 CSS 和脚本不依赖编辑器内部 DOM 是否可见。
+- 编辑器 DOM 的位置随引擎而定，判断集中在 `codemirror-editor.js`。Android WebView把它放在外壳的 open shadow root 中：Blink 每次 DOM 变化都会重查编辑器外围的 `:has()` 锚点，隔离后页面选择器既不匹配它，也不会因它重算样式。iOS WKWebView把它留在页面中：在 WebKit 的 shadow root 里，替换一段延伸到最后一行的选区的编辑，会把页面内容拉进编辑器。页面 CSS 和脚本不依赖编辑器内部 DOM 是否可见。
 - 页面中的编辑器样式由 style-mod 写进 `<head>` 的一个 `<style>`。`patches/style-mod@4.1.3.patch` 让它在文本不变时不重写，挂载不会让整页重算样式；升级 style-mod 时确认上游是否已经修好。
 - 原始 `input`/`beforeinput` 停在外壳；键盘与焦点事件照常冒泡，判断焦点时需要看进 shadow root（见 `isInputElementInFocus()`）。
 - 页面通过两处与编辑器样式交互：主题自定义属性自然继承，`--tt-editor-tools: none` 隐藏工具栏（查找替换仍可打开）；查找面板打开时外壳带 `data-search-open`。
@@ -242,7 +241,7 @@ src/
 - 上面两条由 `scripts/check-css-guardrails.mjs` 检查，范围是 `src/lib` 与 `*.min.css` 以外的全部 CSS。
 - 运行中的 CSS 动画让合成器每帧出图，`steps()` 只减少取值变化，不减少帧数。长时间显示的循环指示改由低频节拍切换属性，帧数随节拍；节拍只在元素可见且未要求减少动态时运行。
 - 成批出现的控件不要成为滚动容器，每个可见的滚动容器都会增加每一帧的合成成本。世界书标题因此按内容自适应高度，设为 `overflow: hidden`。
-- WebKit 有两种情况会重算整个文档的样式：内存占用较高时（macOS 上约 1.5 GB 以上）每 30 s 一次，以及每次打开、关闭模态 `<dialog>`。成本随渲染树里的元素数增长；原生下拉框还要重新测量选项文字，含 U+FE0F（emoji 表现选择符）的文字尤其慢。所以成批出现的下拉框，选项文字不带 U+FE0F；长列表里远离可见区域的行，不留在渲染树里。
+- WebKit 有两种情况会重算整个文档的样式：内存占用较高时每 30 s 一次，以及每次打开、关闭模态 `<dialog>`。成本随渲染树里的元素数增长；原生下拉框还要重新测量选项文字，含 U+FE0F（emoji 表现选择符）的文字尤其慢。所以成批出现的下拉框，选项文字不带 U+FE0F；长列表里远离可见区域的行，不留在渲染树里。
 - 单行省略（`nowrap` 加 `text-overflow: ellipsis`）的文字先截短再放进 DOM。浏览器会排完整行，不管露出多少。
 - 中日韩文字多的地方，等宽字体在拉丁等宽字体之后直接接 `sans-serif`（如 `'Noto Sans Mono', sans-serif`），不经过 `--monoFontFamily` 的 `'Courier New', Consolas, monospace`：WebKit 沿这条链为缺字的文字逐个找回退字体，排版慢数倍。
 - 长列表的条目用 `content-visibility: auto`，并按实际高度给出 `contain-intrinsic-block-size`。WebKit 的 `content-visibility` 不省样式计算，所以世界书还会让远离可见区域的条目休眠：由 `IntersectionObserver` 判断远近，休眠条目设为 `content-visibility: hidden`，标题栏 `display: none`。休眠要守住两点：
@@ -427,7 +426,7 @@ TauriTavern 自有的状态型 UI 作为 SillyTavern first-party extension 挂�
 建议最小验证流程：
 
 1. `pnpm run check`
-2. `pnpm run dev`
+2. `pnpm run android:dev` 或 `pnpm run ios:dev`
 3. 启动后确认：
    - 首屏加载正常
    - 不再出现 CSRF 初始化错误
@@ -452,7 +451,7 @@ TauriTavern 自有的状态型 UI 作为 SillyTavern first-party extension 挂�
   - `window.__TAURITAVERN_PERF__.downloadReport()` 下载 JSON（便于交给 AI 分析）
   - `window.__TAURITAVERN_PERF__.exportJson({ includeResources: true })` 直接拿到 JSON 字符串
   - `await window.__TAURITAVERN_PERF__.copyReport()` 通过原生写入器复制到剪贴板
-- HUD 操作：拖动标题栏移动（位置持久化），点击标题栏展开/收起；桌面端可用 `Ctrl+Alt+P` 切换开关。
+- HUD 操作：拖动标题栏移动（位置持久化），点击标题栏展开/收起。
 
 ### 10.2 性能基线
 

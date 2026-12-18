@@ -41,7 +41,7 @@ pub(super) fn build(
     ));
     let lan_peer_store = LanPeerStore::new(
         data_directory.default_user().to_path_buf(),
-        crate::platform::identity::HOST_IDENTITY.platform,
+        crate::platform::identity::HOST_PLATFORM,
     );
     let lan_settings_repository: Arc<dyn LanSyncSettingsRepository> = lan_settings_store.clone();
     let lan_peer_repository: Arc<dyn LanPeerRepository> = Arc::new(lan_peer_store.clone());
@@ -60,7 +60,6 @@ pub(super) fn build(
         tt_runtime.clone(),
         product_user_agent,
         database.clone(),
-        crate::platform::identity::HOST_IDENTITY.kind,
     ));
     let sync_job_coordinator = Arc::new(SyncJobCoordinator::new(
         sync_job_executor,

@@ -1,8 +1,8 @@
-use crate::platform::identity::HOST_IDENTITY;
+use crate::platform::identity::HOST_PLATFORM;
 use std::borrow::Cow;
 #[cfg(any(dev, debug_assertions, test))]
 use std::sync::Arc;
-use tt_contracts::host::{HostKind, HostPlatform};
+use tt_contracts::host::HostPlatform;
 
 #[cfg(any(dev, debug_assertions))]
 use tauri::Manager;
@@ -24,22 +24,17 @@ const WRY_DELIVERY: HostResourceDeliveryCapabilities = resource_delivery(false);
 const DEV_IPC_DELIVERY: HostResourceDeliveryCapabilities = resource_delivery(true);
 
 const fn resource_delivery(over_ipc: bool) -> HostResourceDeliveryCapabilities {
-    let delivery = match HOST_IDENTITY.platform {
+    let delivery = match HOST_PLATFORM {
         HostPlatform::Android if over_ipc => HostResourceDeliveryCapabilities::new(false),
         HostPlatform::Android => {
             HostResourceDeliveryCapabilities::new(false).with_streamed_bodies()
         }
-        HostPlatform::Windows
-        | HostPlatform::Macos
-        | HostPlatform::Linux
-        | HostPlatform::Ios
-        | HostPlatform::Ohos => HostResourceDeliveryCapabilities::new(true),
+        HostPlatform::Ios => HostResourceDeliveryCapabilities::new(true),
     };
-    match HOST_IDENTITY.kind {
-        HostKind::Mobile if !delivery.streams_bodies() => {
-            delivery.with_max_third_party_asset_bytes(32 * 1024 * 1024)
-        }
-        HostKind::Mobile | HostKind::Desktop => delivery,
+    if delivery.streams_bodies() {
+        delivery
+    } else {
+        delivery.with_max_third_party_asset_bytes(32 * 1024 * 1024)
     }
 }
 

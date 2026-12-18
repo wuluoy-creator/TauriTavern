@@ -163,7 +163,7 @@ const meta = await handle.metadata.get();
 
 ## 4. 移动端性能建议
 
-TauriTavern 同时运行在桌面和移动端（Android/iOS），以下建议让你的扩展在移动端也流畅运行：
+TauriTavern 运行在 Android 和 iOS 上。以下建议可降低扩展在移动设备上的开销：
 
 - 检索和定位交给后端 API（`findLastMessage` / `searchMessages`），避免在 JS 侧做 O(N) 扫描
 - 大状态用 `store.setJson()` 持久化，不要塞进消息体，小状态优先 `metadata.*`

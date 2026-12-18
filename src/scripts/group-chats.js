@@ -1,6 +1,5 @@
 import { initPagination } from './pagination.js';
 import { keepFocus, setAriaRelation } from './dom-handlers.js';
-import { ChatInputFocusIntent, focusChatInput } from './chat-input-focus.js';
 import { Fuse } from '../lib.js';
 import { isInlineDrawerOpen, setInlineDrawerOpen } from './drawers.js';
 
@@ -2138,7 +2137,6 @@ export async function openGroupById(groupId, { chatId } = {}) {
                     toastr.warning(error.message, t`Chat opened, but the group's current chat could not be saved.`);
                 });
             }
-            focusChatInput(ChatInputFocusIntent.NAVIGATION);
             return true;
         }
     }

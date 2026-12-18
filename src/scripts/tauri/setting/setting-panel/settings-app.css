@@ -84,17 +84,12 @@
 
 .tt-settings-hint,
 .tt-settings-section-note,
-.tt-settings-status,
 .tt-settings-summary-meta small {
     opacity: 0.82;
 }
 
 .tt-settings-hint-accent {
     color: var(--SmartThemeQuoteColor);
-}
-
-.tt-settings-status {
-    white-space: pre-wrap;
 }
 
 .tt-settings-control {
@@ -104,8 +99,7 @@
 }
 
 .tt-settings-select,
-.tt-settings-input,
-.tt-settings-path-row input {
+.tt-settings-input {
     width: 100%;
     min-width: 0;
     margin: 0;
@@ -261,13 +255,6 @@
     padding: 0 0 10px;
 }
 
-.tt-settings-path-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
-    width: 100%;
-}
-
 .tt-settings-stack {
     display: flex;
     flex-direction: column;
@@ -410,10 +397,6 @@
 
     .tt-settings-row:has(.tt-settings-switch) .tt-settings-label-line {
         min-height: 24px;
-    }
-
-    .tt-settings-path-row {
-        grid-template-columns: 1fr;
     }
 
     .tt-settings-action-grid,

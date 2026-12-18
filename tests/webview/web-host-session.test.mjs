@@ -20,9 +20,9 @@ async function openSession(options) {
     return { ...frontend, main, errors, failed };
 }
 
-for (const identity of [HOSTS.windows, HOSTS.android]) {
+for (const identity of [HOSTS.ios, HOSTS.android]) {
     // Boots the application twice, so it gets twice the default budget.
-    test(`Web Host preserves ${identity.kind} session edits and replayed replies across reload`, async () => {
+    test(`Web Host preserves session edits and replayed replies across reload with ${identity.platform} behavior`, async () => {
         const first = await openSession({ identity });
         const { window, fixture, main, load } = first;
         const invoke = window.__TAURI__.core.invoke;

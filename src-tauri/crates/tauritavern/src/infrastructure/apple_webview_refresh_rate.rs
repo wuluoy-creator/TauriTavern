@@ -1,5 +1,3 @@
-#![cfg(any(target_os = "ios", target_os = "macos"))]
-
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool};
 use objc2::{msg_send, sel};
@@ -30,7 +28,7 @@ unsafe fn set_native_refresh_rate_preference(wkwebview: &AnyObject) -> Result<()
     let supports_features: Bool =
         unsafe { msg_send![preferences_class, respondsToSelector: sel!(_features)] };
     // Older supported WebKit versions expose the same feature objects through
-    // the pre-16.4/13.3 experimental list.
+    // the experimental list.
     let features: Retained<AnyObject> = if supports_features.as_bool() {
         unsafe { msg_send![preferences_class, _features] }
     } else {

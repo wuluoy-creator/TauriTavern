@@ -275,7 +275,7 @@ fn test_identity(device_id: DeviceId, device_name: &str) -> LanSyncIdentity {
     LanSyncIdentity {
         device_id,
         device_name: device_name.to_string(),
-        platform: "macos".to_string(),
+        platform: "ios".to_string(),
         ed25519_seed: ttsync_core::crypto::random_base64url(32),
     }
 }
@@ -348,7 +348,7 @@ async fn inbound_pairing_accepts_peer_after_confirmation() {
 
     assert_eq!(response.server_device_id, identity.device_id);
     assert_eq!(response.server_device_name, "server");
-    assert_eq!(response.server_device_platform.as_deref(), Some("macos"));
+    assert_eq!(response.server_device_platform.as_deref(), Some("ios"));
     assert_eq!(response.granted_permissions, default_lan_permissions());
 
     let devices = peer_repository.load_paired_devices().await.unwrap();

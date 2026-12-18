@@ -2,12 +2,3 @@
 pub mod commands;
 pub mod errors;
 pub mod web_resources;
-
-#[cfg(desktop)]
-pub mod main_window_presenter;
-
-#[cfg(target_os = "windows")]
-pub mod windows_notifications;
-
-#[cfg(target_os = "windows")]
-pub mod windows_tray;

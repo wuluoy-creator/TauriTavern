@@ -41,8 +41,6 @@ function createSkillApi(overrides: Partial<TauriTavernSkillApi> = {}): TauriTave
         listFiles: () => Promise.resolve([]),
         pickImportArchive: () => Promise.resolve(null),
         pickImportArchives: () => Promise.resolve(null),
-        pickImportDirectories: () => Promise.resolve(null),
-        isDirectoryImportAvailable: () => true,
         discardPickedImport: () => Promise.resolve(),
         discoverImports: ({ input }) => Promise.resolve([input]),
         downloadImport: () => Promise.reject(new Error('not configured')),
@@ -116,7 +114,6 @@ function createWorld(api: TauriTavernSkillApi, profiles: TauriTavernAgentProfile
         syncMovePortability: () => Promise.resolve(),
         syncWritePortability: () => Promise.resolve(),
         syncDeletePortability: () => Promise.resolve(),
-        supportsDirectoryImport: true,
         errorText: error => error instanceof Error ? error.message : typeof error === 'string' ? error : 'Unknown error',
         reportError: error => state.errors.push(error),
         logError: () => undefined,
@@ -209,16 +206,14 @@ test('a failed final scope sync leaves initialization retryable and subscription
     expect(state.hostListeners).toHaveLength(18);
 });
 
-test('supports archive, directory, manual, and download imports with staged-input cleanup', async () => {
+test('previews archive, manual, and download imports and releases each import batch', async () => {
     const cleanup = deferred<void>();
     const archive = { kind: 'archiveFile' as const, path: '/tmp/archive.zip' };
-    const directory = { kind: 'directory' as const, path: '/tmp/directory' };
     const seen: TauriTavernSkillImportInput[] = [];
     const downloads: string[] = [];
     const api = createSkillApi({
         discardPickedImport: () => cleanup.promise,
         pickImportArchives: () => Promise.resolve([archive]),
-        pickImportDirectories: () => Promise.resolve([directory]),
         downloadImport: ({ url }) => { downloads.push(url); return Promise.resolve({ kind: 'inlineFiles', files: [{ path: 'SKILL.md', content: 'downloaded' }], source: { kind: 'url' } }); },
         previewImport: ({ input }) => { seen.push(input); return Promise.resolve(preview(`skill-${seen.length}`)); },
     });
@@ -236,33 +231,26 @@ test('supports archive, directory, manual, and download imports with staged-inpu
     cleanup.resolve();
     await waitFor(() => expect(controller.getSnapshot().importBusy).toBe(false));
 
-    controller.openImportScopeDialog('archive');
-    controller.setScopeImportKind('directory');
-    controller.confirmScopeDialog();
-    await waitFor(() => expect(seen).toHaveLength(2));
-    controller.clearImportDraft();
-    await waitFor(() => expect(state.discards).toBe(2));
-
     controller.openImportScopeDialog('manual');
     controller.confirmScopeDialog();
     await waitFor(() => expect(controller.getSnapshot().sourceDialog.mode).toBe('manual'));
     controller.setSourceContent('---\nname: manual\n---');
     controller.confirmSourceDialog();
-    await waitFor(() => expect(seen).toHaveLength(3));
+    await waitFor(() => expect(seen).toHaveLength(2));
     controller.clearImportDraft();
-    await waitFor(() => expect(state.discards).toBe(3));
+    await waitFor(() => expect(state.discards).toBe(2));
 
     controller.openImportScopeDialog('download');
     controller.confirmScopeDialog();
     await waitFor(() => expect(controller.getSnapshot().sourceDialog.mode).toBe('download'));
     controller.setSourceUrl(' https://example.test/SKILL.md ');
     controller.confirmSourceDialog();
-    await waitFor(() => expect(seen).toHaveLength(4));
+    await waitFor(() => expect(seen).toHaveLength(3));
     expect(downloads).toEqual(['https://example.test/SKILL.md']);
-    expect(seen.map(input => input.kind)).toEqual(['archiveFile', 'directory', 'inlineFiles', 'inlineFiles']);
+    expect(seen.map(input => input.kind)).toEqual(['archiveFile', 'inlineFiles', 'inlineFiles']);
 
     controller.dispose();
-    await waitFor(() => expect(state.discards).toBe(4));
+    await waitFor(() => expect(state.discards).toBe(3));
 });
 
 test('installs a batch in order without letting one item failure stop later items', async () => {

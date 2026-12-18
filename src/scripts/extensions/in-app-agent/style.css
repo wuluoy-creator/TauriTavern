@@ -1,6 +1,5 @@
 #AdvancedFormatting[data-tt-assistant="assistant"] > :not(#tt-assistant) { display: none !important; }
-/* Keep the host's toolbar and mobile insets; desktop assistants cover the chat composer. The size
-   holds while the drawer is closing, so only display depends on the open state. */
+/* Keep the drawer size until closing finishes; only display depends on the open state. */
 #AdvancedFormatting[data-tt-assistant="assistant"] { padding: 0; flex-direction: column; height: 100dvh; overflow: hidden; }
 #AdvancedFormatting[data-tt-assistant="assistant"].openDrawer { display: flex; }
 #tt-assistant { min-height: 0; min-width: 0; flex: 1 1 auto; }
@@ -329,8 +328,8 @@
 .ttia-settings-scroll { overflow-y: auto; min-height: 0; padding: 20px; flex: 1; }
 .ttia-field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 18px; }
 .ttia-field > :is(span, label):first-child { font-weight: 500; font-size: .9em; }
-.ttia-desktop-width > span { display: flex; justify-content: space-between; }
-.ttia-desktop-width input { width: 100%; margin: 0; accent-color: var(--ttia-ink); }
+.ttia-content-width > span { display: flex; justify-content: space-between; }
+.ttia-content-width input { width: 100%; margin: 0; accent-color: var(--ttia-ink); }
 .ttia-preset-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6.5rem, .42fr); column-gap: 12px; }
 .ttia-preset-row > :only-child { grid-column: 1 / -1; }
 .ttia-context-input { display: flex; align-items: center; gap: 7px; }
@@ -426,7 +425,7 @@
     .ttia-root[data-mobile="false"] .ttia-assistant { width: var(--ttia-content-width); min-width: min(100%, 28rem); }
 }
 @media (max-width: 1000px) {
-    .ttia-desktop-width { display: none; }
+    .ttia-content-width { display: none; }
     .ttia-header { padding: 8px 10px 8px 14px; }
     .ttia-root .ttia-icon-button, .ttia-root .ttia-send { min-width: 42px; min-height: 42px; }
     .ttia-root .ttia-send { border-radius: 12px; }

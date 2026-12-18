@@ -3,7 +3,7 @@ import type { AgentSystemMessageKey, AgentSystemTr } from '../i18n';
 export type SkillManagerTr = AgentSystemTr;
 
 export type SkillSectionId = 'global' | 'preset' | 'profile' | 'character';
-export type SkillImportKind = 'archive' | 'directory' | 'manual' | 'download';
+export type SkillImportKind = 'archive' | 'manual' | 'download';
 
 export type SkillHostCharacter = {
     avatar?: string | null;
@@ -128,7 +128,6 @@ export type SkillManagerSnapshot = {
     searchQuery: string;
     preview: SkillPreview | null;
     fileViewer: SkillFileViewerState | null;
-    supportsDirectoryImport: boolean;
 };
 
 export type SkillDownloadResult = {
@@ -151,7 +150,6 @@ export type SkillManagerDeps = {
     ) => Promise<void>;
     syncWritePortability: (request: { scope: TauriTavernSkillScope; name: string }) => Promise<void>;
     syncDeletePortability: (request: { scope: TauriTavernSkillScope; name: string }) => Promise<void>;
-    supportsDirectoryImport: boolean;
     errorText: (error: unknown) => string;
     reportError: (error: unknown) => void;
     logError: (message: string, error: unknown) => void;
@@ -169,10 +167,9 @@ export type SkillManagerController = {
     setSearchQuery: (value: string) => void;
     selectProfile: (profileId: string) => void;
     refreshAll: () => void;
-    openImportScopeDialog: (kind: Exclude<SkillImportKind, 'directory'>) => void;
+    openImportScopeDialog: (kind: SkillImportKind) => void;
     openMoveScopeDialog: (sectionId: SkillSectionId, skill: TauriTavernSkillIndexEntry) => void;
     setScopeDialogTarget: (sectionId: SkillSectionId) => void;
-    setScopeImportKind: (kind: 'archive' | 'directory') => void;
     closeScopeDialog: () => void;
     confirmScopeDialog: () => void;
     setSourceContent: (value: string) => void;

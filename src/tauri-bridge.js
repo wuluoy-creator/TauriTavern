@@ -155,15 +155,6 @@ export function countTokenPrefixes(dto) {
     return invokeWithHostNormalization('count_token_prefixes', { dto });
 }
 
-export async function getRuntimePaths() {
-    return invoke('get_runtime_paths');
-}
-
-/** Saves the folder the user picks as the next data root; `null` when they cancel. */
-export async function pickDataRoot() {
-    return invokeWithHostNormalization('pick_data_root');
-}
-
 export function writeClipboardText(text) {
     return invoke('plugin:clipboard-manager|write_text', { text });
 }

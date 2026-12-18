@@ -1,6 +1,5 @@
 // @ts-check
 
-import { isDesktopHost } from '../../../scripts/util/host-identity.js';
 import { getSillyTavernLocale } from '../adapters/st/sillytavern-i18n.js';
 import { createFileStagingService } from '../services/files/file-staging-service.js';
 import {
@@ -51,7 +50,7 @@ function createSkillApi({
         const selected = input == null ? null : normalizeSkillImportInput(input);
         const paths = selected === null
             ? [...pendingPickedImports.keys()]
-            : selected.kind === 'archiveFile' || selected.kind === 'directory' ? [selected.path] : [];
+            : selected.kind === 'archiveFile' ? [selected.path] : [];
 
         for (const path of paths) {
             const cleanup = pendingPickedImports.get(path);
@@ -71,8 +70,8 @@ function createSkillApi({
 
     async function discoverImports(options) {
         const input = normalizeSkillImportInput(options?.input);
-        if (input.kind !== 'directory' && input.kind !== 'archiveFile') return [input];
-        if (input.kind === 'archiveFile' && !pendingPickedImports.has(input.path)) {
+        if (input.kind !== 'archiveFile') return [input];
+        if (!pendingPickedImports.has(input.path)) {
             rememberPickedImport(input, null);
         }
         const discovered = await safeInvoke('discover_skill_imports', {
@@ -84,15 +83,10 @@ function createSkillApi({
         return discovered.map(normalizeSkillImportInput);
     }
 
-    /** @param {Array<{ kind: string; path: string }> | null} inputs */
-    function rememberPickedImports(inputs) {
-        return inputs?.map(input => rememberPickedImport(input, () => staging.discardFile(input.path))) ?? null;
-    }
-
     async function pickImportArchiveInputs(multiple) {
         await discardPickedImport();
         const files = await safeInvoke('pick_import_files', { kind: 'skill-archive', multiple });
-        return rememberPickedImports(files?.map(({ path }) => ({ kind: 'archiveFile', path })) ?? null);
+        return files?.map(({ path }) => rememberPickedImport({ kind: 'archiveFile', path }, () => staging.discardFile(path))) ?? null;
     }
 
     async function list(options = {}) {
@@ -117,19 +111,6 @@ function createSkillApi({
 
     async function pickImportArchives() {
         return pickImportArchiveInputs(true);
-    }
-
-    function isDirectoryImportAvailable() {
-        return isDesktopHost();
-    }
-
-    async function pickImportDirectories() {
-        if (!isDirectoryImportAvailable()) {
-            throw new Error('Skill directory import is only available on desktop');
-        }
-        await discardPickedImport();
-        const inputs = await safeInvoke('pick_skill_import_directories');
-        return rememberPickedImports(inputs?.map(normalizeSkillImportInput) ?? null);
     }
 
     async function downloadImport(options) {
@@ -225,8 +206,6 @@ function createSkillApi({
         listFiles,
         pickImportArchive,
         pickImportArchives,
-        pickImportDirectories,
-        isDirectoryImportAvailable,
         discardPickedImport,
         discoverImports,
         downloadImport,

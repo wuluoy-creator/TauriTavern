@@ -1,10 +1,8 @@
 //! Native file selection and delivery. Callers own content; this module owns
 //! platform access, dialogs, and the lifetime of a delivered source file.
 
-#[cfg(any(target_os = "android", target_env = "ohos"))]
+#[cfg(target_os = "android")]
 mod content_uri;
-#[cfg(desktop)]
-mod desktop;
 #[cfg(target_os = "ios")]
 mod ios;
 
@@ -16,10 +14,8 @@ use tt_domain::errors::DomainError;
 
 use crate::infrastructure::staging;
 
-#[cfg(any(target_os = "android", target_env = "ohos"))]
+#[cfg(target_os = "android")]
 use content_uri as native;
-#[cfg(desktop)]
-use desktop as native;
 #[cfg(target_os = "ios")]
 use ios as native;
 
@@ -98,11 +94,9 @@ pub struct PickedFile {
 }
 
 pub enum PickedSource {
-    #[cfg(desktop)]
-    UserPath(PathBuf),
     #[cfg(target_os = "ios")]
     AppCopy(PathBuf),
-    #[cfg(any(target_os = "android", target_env = "ohos"))]
+    #[cfg(target_os = "android")]
     ContentUri(String),
 }
 
@@ -119,32 +113,21 @@ pub async fn pick(
     native::pick(window, kind, multiple).await
 }
 
-/// Folders the user picks; only desktop hosts pick folders.
-#[cfg(desktop)]
-pub async fn pick_directories(
-    window: &WebviewWindow,
-    multiple: bool,
-) -> Result<Option<Vec<PathBuf>>, DomainError> {
-    desktop::pick_directories(window, multiple).await
-}
-
 pub async fn materialize(
     app: &AppHandle,
     source: PickedSource,
     destination: PathBuf,
 ) -> Result<PathBuf, DomainError> {
-    #[cfg(any(target_os = "android", target_env = "ohos"))]
+    #[cfg(target_os = "android")]
     let app = app.clone();
-    #[cfg(not(any(target_os = "android", target_env = "ohos")))]
+    #[cfg(target_os = "ios")]
     let _ = app;
     let target = destination.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let result = match source {
-            #[cfg(desktop)]
-            PickedSource::UserPath(path) => std::fs::copy(path, &target).map(|_| ()),
             #[cfg(target_os = "ios")]
             PickedSource::AppCopy(path) => std::fs::rename(path, &target),
-            #[cfg(any(target_os = "android", target_env = "ohos"))]
+            #[cfg(target_os = "android")]
             PickedSource::ContentUri(uri) => (|| {
                 let mut input = content_uri::open_read(&app, &uri)?;
                 let mut output = std::fs::File::create(&target)?;
@@ -201,7 +184,7 @@ fn sanitize_file_name(name: &str) -> String {
     }
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(target_os = "android")]
 fn sync_target(file: &std::fs::File) -> std::io::Result<()> {
     // A provider may expose a pipe rather than a disk file; it owns persistence.
     if file.metadata()?.is_file() {
@@ -210,7 +193,7 @@ fn sync_target(file: &std::fs::File) -> std::io::Result<()> {
     Ok(())
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(target_os = "android")]
 async fn pick_dialog(
     dialog: tauri_plugin_dialog::FileDialogBuilder<tauri::Wry>,
     multiple: bool,
@@ -230,7 +213,7 @@ async fn pick_dialog(
     })
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(target_os = "android")]
 async fn save_dialog(
     dialog: tauri_plugin_dialog::FileDialogBuilder<tauri::Wry>,
 ) -> Result<Option<tauri_plugin_dialog::FilePath>, DomainError> {

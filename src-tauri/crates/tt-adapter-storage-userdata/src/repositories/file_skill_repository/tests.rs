@@ -289,7 +289,7 @@ async fn raw_files_preserve_bytes_directories_and_current_installed_content() {
 }
 
 #[tokio::test]
-async fn discovers_nested_skill_collections_in_directories_and_archives() {
+async fn discovers_nested_skill_collections_in_archives() {
     let temp = tempfile::tempdir().expect("create temp dir");
     let source_root = temp.path().join("source");
     for (path, content) in [
@@ -315,28 +315,7 @@ async fn discovers_nested_skill_collections_in_directories_and_archives() {
 
     let repository_root = temp.path().join("repository");
     let repository = test_repository(&repository_root);
-    let picked = repository_root.join("picked");
-    repository
-        .copy_import_directory(&source_root, &picked)
-        .await
-        .expect("copy picked directory");
-    let directory_inputs = repository
-        .discover_imports(SkillImportInput::Directory {
-            path: picked.to_string_lossy().into_owned(),
-            skill_root: None,
-            source: json!({"kind": "test"}),
-        })
-        .await
-        .expect("discover directory skills");
-    assert_eq!(directory_inputs.len(), 3);
-    for input in &directory_inputs {
-        let invalid = matches!(input, SkillImportInput::Directory { skill_root: Some(root), .. } if root == "nested/bad");
-        let preview = repository
-            .preview_import(input.clone(), global_scope())
-            .await;
-        assert_eq!(preview.is_err(), invalid, "{input:?}");
-    }
-    let archive_path = repository_root.join("skills.zip");
+    let archive_path = temp.path().join("skills.zip");
     tokio_fs::write(
         &archive_path,
         archive::export_skill_dir(&source_root).expect("build collection archive"),

@@ -56,7 +56,7 @@ TauriTavern 将 SillyTavern 前端移植到 Tauri v2 原生应用中，当前已
 
 | 依赖 | 主要用途 |
 | --- | --- |
-| `tauri` / Tauri plugins | host shell、文件/通知/打开器/对话框/window state/barcode scanner 等平台能力 |
+| `tauri` / Tauri plugins | host shell、文件、通知、打开器、对话框、扫码 等平台能力 |
 | `serde` / `serde_json` / `serde_yaml` | DTO、配置、SillyTavern 兼容数据格式 |
 | `tokio` / `tokio-util` | 异步任务、文件 IO、取消与运行时能力 |
 | `reqwest` / `tokio-tungstenite` / `jsonwebtoken` | provider HTTP/stream/WebSocket、Service Account JWT 签名 |
@@ -135,7 +135,7 @@ TauriTavern 的数据兼容目标是浏览器、扩展和用户数据可观察�
 - 聊天 JSONL、角色卡 PNG metadata、世界书、预设、主题、用户目录等格式。
 - 第三方扩展资源路径和 host resource 响应语义。
 
-数据目录选择与当前状态见 `docs/CurrentState/DataDirectorySelection.md`。
+数据归档使用系统文件选取和交付面板，见 [文件导入与导出](CurrentState/FileTransfer.md)。
 
 ## 8. 工程守护
 
@@ -171,18 +171,10 @@ pnpm run check:rust:dev
 
 ## 9. 平台与分发
 
-桌面：
-
-- Windows：MSI / EXE / portable
-- macOS：DMG / App Bundle
-- Linux：AppImage / DEB / RPM，以及从源码构建的 Nix flake
-
-移动端：
-
 - Android：Tauri Android 工程与原生内容视口，见 `docs/AndroidDevelopment.md`
 - iOS：WKWebView 内容视口、policy 与 native glue，见 `docs/iOSDevelopment.md`
 
-便携模式通过 `TAURITAVERN_RUNTIME_MODE=portable` 或 `portable.flag` 启用。
+发布入口见 [Stable、Canary 与 TestFlight](CurrentState/UpdateChannels.md)。
 
 ## 10. 相关文档
 
@@ -193,6 +185,5 @@ pnpm run check:rust:dev
 | Host ABI / 请求拦截 / 资源契约 | `docs/FrontendHostContract.md` |
 | 当前实现状态 | `docs/CurrentState/README.md` |
 | First-party UI 工程基线 | `docs/CurrentState/FirstPartyUI.md` |
-| Linux 分发与 Nix | `docs/CurrentState/LinuxRepository.md` |
 | 扩展 API | `docs/API/README.md` |
 | Agent 架构 | [Agent](Agent/README.md) |

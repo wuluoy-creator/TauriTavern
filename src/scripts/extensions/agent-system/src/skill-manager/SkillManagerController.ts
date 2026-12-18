@@ -35,7 +35,6 @@ export function createSkillManagerController(deps: SkillManagerDeps): SkillManag
         searchQuery: '',
         preview: null,
         fileViewer: null,
-        supportsDirectoryImport: deps.supportsDirectoryImport,
     };
     const listeners = new Set<() => void>();
     const unsubscribes: Array<() => void> = [];
@@ -276,9 +275,7 @@ export function createSkillManagerController(deps: SkillManagerDeps): SkillManag
                 await clearDraft();
                 commit({ sourceDialog: { id: ++sequence, mode: request.importKind, sectionId: target.id, content: '', url: '', loading: false } });
             } else {
-                const api = deps.getSkillApi();
-                await prepareImports(target, () => request.importKind === 'directory'
-                    ? api.pickImportDirectories() : api.pickImportArchives());
+                await prepareImports(target, () => deps.getSkillApi().pickImportArchives());
             }
             return;
         }
@@ -457,7 +454,6 @@ export function createSkillManagerController(deps: SkillManagerDeps): SkillManag
             commit({ scopeDialog: { mode: 'move', sourceSectionId: sectionId, selectedSectionId: target.id, skill } });
         },
         setScopeDialogTarget(id) { if (snapshot.scopeDialog.mode) commit({ scopeDialog: { ...snapshot.scopeDialog, selectedSectionId: id } }); },
-        setScopeImportKind(kind) { if (snapshot.scopeDialog.mode === 'import') commit({ scopeDialog: { ...snapshot.scopeDialog, importKind: kind } }); },
         closeScopeDialog: () => commit({ scopeDialog: { mode: '' } }),
         confirmScopeDialog: () => fire(confirmScope),
         setSourceContent(value) { if (snapshot.sourceDialog.mode) commit({ sourceDialog: { ...snapshot.sourceDialog, content: value } }); },

@@ -20,17 +20,7 @@ pub(crate) fn file_ctime_millis(metadata: &std::fs::Metadata) -> Option<i64> {
         Some(metadata.ctime() * 1000 + metadata.ctime_nsec() / 1_000_000)
     }
 
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const WINDOWS_TICKS_TO_UNIX_EPOCH: u64 = 116444736000000000;
-        let unix_ticks = metadata
-            .creation_time()
-            .checked_sub(WINDOWS_TICKS_TO_UNIX_EPOCH)?;
-        Some((unix_ticks / 10_000) as i64)
-    }
-
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(not(unix))]
     {
         metadata
             .modified()

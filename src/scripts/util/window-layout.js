@@ -1,5 +1,4 @@
 // Window geometry excludes the keyboard. Content viewport geometry stays in browser APIs.
-import { isMobileHost } from './host-identity.js';
 
 let snapshot = null;
 const subscribers = new Set();
@@ -17,7 +16,6 @@ export function subscribeWindowSnapshot(handler) {
 }
 
 export async function installWindowLayout(context) {
-    if (!isMobileHost()) return;
     const receive = (next) => {
         if (!next || (snapshot && next.revision <= snapshot.revision)) return;
         snapshot = Object.freeze({ ...next, insets: Object.freeze(next.insets) });

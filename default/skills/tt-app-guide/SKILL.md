@@ -6,13 +6,13 @@ license: AGPL-3.0
 
 # TauriTavern app guide
 
-TauriTavern runs the SillyTavern 1.19.1 frontend on a Rust backend, as a native app for desktop, Android, iOS and HarmonyOS. Most of the interface is upstream SillyTavern; TauriTavern adds its own settings, data handling and platform behavior.
+TauriTavern runs the SillyTavern 1.19.1 frontend on a Rust backend, as a native app for Android and iOS. Most of the interface is upstream SillyTavern; TauriTavern adds its own settings, data handling and platform behavior.
 
 ## How it differs from SillyTavern
 
 - **Chat Completion only.** The API selector `#main_api` is fixed to Chat Completion and the Text Completion APIs are hidden. Requests are built from the Chat Completion preset's Prompt Manager; the instruct and context templates in Advanced Formatting apply only to Text Completion.
 - **No Node server.** Server plugins and anything else that needs the SillyTavern server process do not exist here. Third-party extensions run in the page only (tt-extensions skill).
-- **Platform features.** A movable data directory (desktop, needs a restart), LAN Sync and TT-Sync between devices, a one-time native approval for each custom API endpoint, and features turned off by policy in iOS TestFlight builds. The tt-docs skill has a document for each.
+- **Platform features.** LAN Sync and TT-Sync between devices, a one-time native approval for each custom API endpoint, and features turned off by policy in iOS TestFlight builds. The tt-docs skill has a document for each.
 - **This assistant lives in the Advanced Formatting drawer.** The real Advanced Formatting settings sit behind it.
 
 ## Reading the current state
@@ -50,11 +50,11 @@ Each top bar drawer is a `.drawer` holding a `.drawer-toggle` and a `.drawer-con
 Elsewhere:
 
 - **TauriTavern settings** open as a popup from `#tauritavern_settings_button`.
-  - Sections: Interface (generation notifications; Windows adds minimize to tray on close), Performance, Chat Backups, System (data directory, request proxy), Models, Misc and Development (logs, reload frontend). Sync appears when LAN sync is allowed.
+  - Sections: Interface (generation notifications), Performance, Chat Backups, System (request proxy), Models, Misc and Development (logs, reload frontend). Sync appears when LAN sync is allowed.
   - The controls have no stable ids. Find a section by its `aria-label` and a row by its label, both in the user's language.
   - Most changes take effect when the popup is saved, and some of those reload the page.
-  - Some act at once: choosing a data directory (after its own confirmation), the Development buttons and Sync.
-  - The data directory and the API key exposure option (Misc) need an app restart.
+  - The Development buttons and Sync act at once.
+  - The API key exposure option (Misc) needs an app restart.
 - **Updates and the debug bundle.** They are in the TauriTavern version panel in the Extensions drawer, which is collapsed by default.
   - `#ttv-update-settings-toggle` expands Update Settings, which holds the update channel radio group `input[name="tauritavern_update_channel"]` (`stable` or `canary`) and the startup update popup switch `#tauritavern_update_popup_enabled`.
   - The manual update check is `#tauritavern_check_update`, and the debug bundle export is `#tauritavern_export_debug_bundle`.

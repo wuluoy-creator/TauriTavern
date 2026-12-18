@@ -1,6 +1,6 @@
 # 媒体资源契约（Media Assets）现状
 
-本文档记录当前**已经落地**的“浏览器原生媒体加载契约”：`<video>` / `<audio>` 在桌面与移动端对用户静态资源端点（尤其是 `/backgrounds/*`）的请求方式，以及宿主目前承诺的响应语义。
+本文档记录当前**已经落地**的“浏览器原生媒体加载契约”：`<video>` / `<audio>` 在 Android 与 iOS 上对用户静态资源端点（尤其是 `/backgrounds/*`）的请求方式，以及宿主目前承诺的响应语义。
 
 > 实现位置：`src-tauri/crates/tt-application/src/services/host_resource_service/user_data.rs`
 
@@ -62,7 +62,7 @@
 
 ## 4. 回归与诊断要点
 
-最小回归探针（桌面/移动均适用）：
+最小回归探针：
 
 - `fetch('/backgrounds/<file>.mp4', { headers: { Range: 'bytes=0-1' } })` 应返回 `206` 且包含 `Content-Range`
 

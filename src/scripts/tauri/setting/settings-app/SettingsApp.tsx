@@ -10,7 +10,6 @@ import {
     type SettingsActions,
     type SettingsBackgroundOption,
     type SettingsCapabilities,
-    type SettingsDataRootState,
     type SettingsHandle,
     type SettingsOption,
     type SettingsTranslate,
@@ -49,7 +48,6 @@ const PROMPT_CACHE_OPTIONS = [
 type SettingsAppProps = {
     controller: SettingsController;
     capabilities: SettingsCapabilities;
-    initialDataRoot: SettingsDataRootState | null;
     initialKeysExposure: boolean;
     themeOptions: SettingsOption[];
     backgroundOptions: SettingsBackgroundOption[];
@@ -61,7 +59,6 @@ type SettingsAppProps = {
 function SettingsApp({
     controller,
     capabilities,
-    initialDataRoot,
     initialKeysExposure,
     themeOptions,
     backgroundOptions,
@@ -130,21 +127,6 @@ function SettingsApp({
                         onChange={checked => controller.updateDraft('generationNotificationsEnabled', checked)}
                     />
                 </SettingRow>
-
-                {capabilities.supportsCloseToTrayOnClose && (
-                    <SettingRow
-                        label={tr('Minimize to tray on close (Windows)')}
-                        helpTopic="closeToTray"
-                        helpTitle={tr('Learn more')}
-                        onHelp={showHelp}
-                    >
-                        <ToggleSwitch
-                            checked={draft.closeToTrayOnClose}
-                            ariaLabel={tr('Minimize to tray on close (Windows)')}
-                            onChange={checked => controller.updateDraft('closeToTrayOnClose', checked)}
-                        />
-                    </SettingRow>
-                )}
             </SettingsSection>
 
             <SettingsSection title={tr('Performance')} icon="fa-gauge-high">
@@ -319,10 +301,8 @@ function SettingsApp({
             </SettingsSection>
 
             <SettingsSystemSection
-                capabilities={capabilities}
+                requestProxyAllowed={capabilities.requestProxyAllowed}
                 proxy={draft.requestProxy}
-                initialDataRoot={initialDataRoot}
-                chooseDataRoot={actions.chooseDataRoot}
                 tr={tr}
                 onPatchProxy={patch => controller.patchRequestProxy(patch)}
             />
@@ -439,7 +419,6 @@ export function mountTauriTavernSettingsApp(
             <SettingsApp
                 controller={controller}
                 capabilities={options.viewModel.capabilities}
-                initialDataRoot={options.viewModel.dataRoot}
                 initialKeysExposure={options.viewModel.values.allowKeysExposure}
                 themeOptions={options.themeOptions ?? []}
                 backgroundOptions={options.backgroundOptions ?? []}

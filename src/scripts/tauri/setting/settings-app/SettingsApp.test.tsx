@@ -54,7 +54,6 @@ function createValues(overrides: ValuesOverrides = {}): SettingsValues {
             maxTotalBytes: 1536 * 1024 * 1024,
             ...overrides.chatBackups,
         },
-        closeToTrayOnClose: false,
         generationNotificationsEnabled: true,
         requestProxy: { enabled: false, url: '', bypass: [], ...overrides.requestProxy },
         allowKeysExposure: false,
@@ -75,7 +74,6 @@ function createValues(overrides: ValuesOverrides = {}): SettingsValues {
 
 function createActions(overrides: Partial<SettingsActions> = {}): SettingsActions {
     return {
-        chooseDataRoot: () => Promise.resolve(null),
         setKeysExposure: () => Promise.resolve(null),
         chooseWallpaper: () => Promise.resolve(null),
         showHelp: () => Promise.resolve(),
@@ -95,17 +93,9 @@ function createOptions(overrides: Partial<SettingsMountOptions> = {}): SettingsM
             capabilities: {
                 requestProxyAllowed: true,
                 lanSyncAllowed: true,
-                supportsCloseToTrayOnClose: true,
-                supportsDataRootSelection: true,
                 backgroundShowsProgressUi: false,
             },
             values: createValues(),
-            dataRoot: {
-                currentDataRoot: '/data/root',
-                configuredDataRoot: '/data/root',
-                migrationPending: false,
-                migrationError: '',
-            },
             chatBackupStorageStats: null,
         },
         themeOptions: [
@@ -248,8 +238,6 @@ test('iOS proxy repair path: an enabled proxy can be disabled but not re-enabled
     options.viewModel.capabilities = {
         requestProxyAllowed: false,
         lanSyncAllowed: false,
-        supportsCloseToTrayOnClose: false,
-        supportsDataRootSelection: false,
         backgroundShowsProgressUi: false,
     };
     options.viewModel.values = createValues({
@@ -302,34 +290,6 @@ test('unknown stored theme stays selectable and wallpaper choosing preserves raw
     await user.click(within(container).getByRole('button', { name: 'Day.png' }));
     expect(requested).toBe(' Day.png');
     expect(handle.getDraft().dynamicTheme.dayWallpaper).toBe('new bg.png');
-});
-
-test('choosing a data root projects busy state and the pending migration result', async () => {
-    const user = userEvent.setup();
-    let resolvePick!: (value: string | null) => void;
-    const options = createOptions({
-        actions: createActions({
-            chooseDataRoot: () => new Promise<string | null>(resolve => {
-                resolvePick = resolve;
-            }),
-        }),
-    });
-    const { container } = mountApp(options);
-    const dataRootDisclosure = disclosure(container, 'Data Directory');
-    act(() => { dataRootDisclosure.open = true; });
-
-    const chooseButton = within(container).getByRole<HTMLButtonElement>('button', { name: 'Choose...' });
-    await user.click(chooseButton);
-    expect(chooseButton.disabled).toBe(true);
-
-    await act(async () => {
-        resolvePick('/new/root');
-        await Promise.resolve();
-    });
-    expect(container.querySelector('.tt-settings-status')?.textContent)
-        .toContain('Configured data directory: /new/root');
-    expect(chooseButton.disabled).toBe(false);
-    expect(container.textContent).toContain('Data directory migration is pending.');
 });
 
 test('the keys exposure switch shows only what the host stored', async () => {

@@ -14,21 +14,12 @@ export type SettingsTranslate = (key: string) => string;
 export type SettingsCapabilities = {
     requestProxyAllowed: boolean;
     lanSyncAllowed: boolean;
-    supportsCloseToTrayOnClose: boolean;
-    supportsDataRootSelection: boolean;
     backgroundShowsProgressUi: boolean;
 };
 
 export type ChatBackupStorageStats = {
     originalBytes: number;
     storedBytes: number;
-};
-
-export type SettingsDataRootState = {
-    currentDataRoot: string;
-    configuredDataRoot: string;
-    migrationPending: boolean;
-    migrationError: string;
 };
 
 /** Normalized backend settings and device-local appearance from settings-view-model.js. */
@@ -45,7 +36,6 @@ export type SettingsValues = {
         maxTotalFiles: number;
         maxTotalBytes: number;
     };
-    closeToTrayOnClose: boolean;
     generationNotificationsEnabled: boolean;
     requestProxy: {
         enabled: boolean;
@@ -69,7 +59,6 @@ export type SettingsValues = {
 export type SettingsViewModel = {
     capabilities: SettingsCapabilities;
     values: SettingsValues;
-    dataRoot: SettingsDataRootState | null;
     chatBackupStorageStats?: ChatBackupStorageStats | null;
 };
 
@@ -115,7 +104,6 @@ export type SettingsDraft = {
         maxTotalValue: string;
         maxTotalUnit: ChatBackupStorageUnit;
     };
-    closeToTrayOnClose: boolean;
     generationNotificationsEnabled: boolean;
     requestProxy: {
         enabled: boolean;
@@ -162,7 +150,6 @@ export function createSettingsDraft(values: SettingsValues): SettingsDraft {
             maxTotalValue: String(maxTotalValue),
             maxTotalUnit,
         },
-        closeToTrayOnClose: values.closeToTrayOnClose,
         generationNotificationsEnabled: values.generationNotificationsEnabled,
         requestProxy: {
             enabled: values.requestProxy.enabled,
@@ -194,7 +181,6 @@ export type DynamicThemeDraft = SettingsDraft['dynamicTheme'];
 // ── Host ports ──────────────────────────────────────────────────────────────
 
 export type SettingsActions = {
-    chooseDataRoot: () => Promise<string | null | undefined>;
     /** `false` is a saved value; `null`/`undefined` mean no change. */
     setKeysExposure: (allowed: boolean) => Promise<boolean | null | undefined>;
     chooseWallpaper: (request: { currentValue: string }) => Promise<string | null | undefined>;
@@ -225,7 +211,6 @@ export type SettingsHandle = {
 // ── Boundary validation ─────────────────────────────────────────────────────
 
 const REQUIRED_ACTIONS = [
-    'chooseDataRoot',
     'setKeysExposure',
     'chooseWallpaper',
     'showHelp',

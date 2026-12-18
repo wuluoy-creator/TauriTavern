@@ -29,16 +29,13 @@ ttsync-http = { workspace = true }
 url = { workspace = true }
 uuid = { workspace = true }
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+[target.'cfg(target_os = "ios")'.dependencies]
 async-dnssd = "0.5.1"
 futures-util = "0.3"
 
-[target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "android"))'.dependencies]
+[target.'cfg(not(target_os = "ios"))'.dependencies]
 mdns-sd = "0.21.3"
 
 [dev-dependencies]
 base64 = "0.23"
 tempfile = { workspace = true }
-
-[target.'cfg(target_os = "macos")'.dev-dependencies]
-mdns-sd = "0.21.3"

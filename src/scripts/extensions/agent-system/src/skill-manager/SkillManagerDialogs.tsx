@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 
 import { CodeMirrorTextarea } from '../CodeMirrorTextarea';
-import type { SkillManagerController, SkillManagerSnapshot, SkillManagerTr } from './SkillManagerContract';
+import type { SkillImportKind, SkillManagerController, SkillManagerSnapshot, SkillManagerTr } from './SkillManagerContract';
 import { buildSkillFileTree, SkillFileTree, SkillFileViewer } from './SkillManagerFiles';
 
 function useModalDialog(options: {
@@ -33,10 +33,9 @@ function useModalDialog(options: {
     return ref;
 }
 
-function importSourceLabel(kind: string, tr: SkillManagerTr): string {
+function importSourceLabel(kind: SkillImportKind, tr: SkillManagerTr): string {
     if (kind === 'manual') return tr('skillImportSourceManual');
     if (kind === 'download') return tr('skillImportSourceDownload');
-    if (kind === 'directory') return tr('skillImportSourceDirectory');
     return tr('skillImportSourceArchive');
 }
 
@@ -75,26 +74,6 @@ export function SkillScopeDialog(props: {
                             <i className="fa-solid fa-xmark"></i>
                         </button>
                     </header>
-                    {state.mode === 'import' && snapshot.supportsDirectoryImport && (state.importKind === 'archive' || state.importKind === 'directory') && (
-                        <div className="ttas-skill-import-kind" role="radiogroup" aria-label={tr('importSkill')}>
-                            <label aria-label={tr('skillImportSourceArchive')} className={`ttas-scope-option${state.importKind === 'archive' ? ' active' : ''}`}>
-                                <input type="radio" value="archive" checked={state.importKind === 'archive'} onChange={() => controller.setScopeImportKind('archive')} />
-                                <i className="fa-solid fa-file-zipper"></i>
-                                <span><strong>{tr('skillImportSourceArchive')}</strong></span>
-                            </label>
-                            <label aria-label={tr('skillImportSourceDirectory')} className={`ttas-scope-option${state.importKind === 'directory' ? ' active' : ''}`}>
-                                <input type="radio" value="directory" checked={state.importKind === 'directory'} onChange={() => controller.setScopeImportKind('directory')} />
-                                <i className="fa-solid fa-folder-open"></i>
-                                <span><strong>{tr('skillImportSourceDirectory')}</strong></span>
-                            </label>
-                            <small
-                                className={`ttas-skill-import-directory-hint${state.importKind === 'directory' ? ' visible' : ''}`}
-                                aria-hidden={state.importKind !== 'directory'}
-                            >
-                                {tr('skillImportDirectoryHint')}
-                            </small>
-                        </div>
-                    )}
                     <div className="ttas-scope-list">
                         {targets.map(target => (
                             <label key={target.id} aria-label={tr(target.labelKey)} className={`ttas-scope-option${state.selectedSectionId === target.id ? ' active' : ''}`}>

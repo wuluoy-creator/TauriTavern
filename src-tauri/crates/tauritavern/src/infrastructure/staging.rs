@@ -89,19 +89,6 @@ pub async fn create_staged_file(
     create_file(kind_directory(app, kind)?, extension).await
 }
 
-#[cfg(any(desktop, target_os = "ios"))]
-async fn create_unique_directory(parent: PathBuf) -> Result<PathBuf, DomainError> {
-    let directory = parent.join(uuid::Uuid::new_v4().simple().to_string());
-    create_directory(&directory).await?;
-    Ok(directory)
-}
-
-/// An empty directory in the page area.
-#[cfg(desktop)]
-pub async fn create_staged_directory(app: &AppHandle, kind: &str) -> Result<PathBuf, DomainError> {
-    create_unique_directory(kind_directory(app, kind)?).await
-}
-
 /// An empty file in the host area.
 pub async fn create_host_file(app: &AppHandle, extension: &str) -> Result<PathBuf, DomainError> {
     create_file(host_area(app)?, extension).await
@@ -110,7 +97,9 @@ pub async fn create_host_file(app: &AppHandle, extension: &str) -> Result<PathBu
 /// An empty directory in the host area.
 #[cfg(target_os = "ios")]
 pub async fn create_host_directory(app: &AppHandle) -> Result<PathBuf, DomainError> {
-    create_unique_directory(host_area(app)?).await
+    let directory = host_area(app)?.join(uuid::Uuid::new_v4().simple().to_string());
+    create_directory(&directory).await?;
+    Ok(directory)
 }
 
 /// The path a page names, when it lies in the page area.

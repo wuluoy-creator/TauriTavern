@@ -2,12 +2,9 @@ use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 use std::fs;
 use std::path::{Path, PathBuf};
-use walkdir::WalkDir;
 
 #[derive(Clone, Copy)]
 pub enum BuildArtifactsKind {
-    DesktopRelease,
-    DesktopDebug,
     AndroidSplitApk,
     IosRelease { testflight: bool },
 }
@@ -45,10 +42,6 @@ pub fn collect(project_root: &Path, kind: BuildArtifactsKind) -> Result<Vec<Coll
     })?;
 
     let copies = match kind {
-        BuildArtifactsKind::DesktopRelease => {
-            desktop_artifact_copies(project_root, &config, false)?
-        }
-        BuildArtifactsKind::DesktopDebug => desktop_artifact_copies(project_root, &config, true)?,
         BuildArtifactsKind::AndroidSplitApk => android_artifact_copies(project_root, &config)?,
         BuildArtifactsKind::IosRelease { testflight } => {
             ios_artifact_copies(project_root, &config, testflight)?
@@ -77,50 +70,6 @@ fn load_tauri_config(project_root: &Path) -> Result<TauriConfig> {
         .with_context(|| format!("Failed to read {}", config_path.display()))?;
     serde_json::from_str(&content)
         .with_context(|| format!("Failed to parse {}", config_path.display()))
-}
-
-fn desktop_artifact_copies(
-    project_root: &Path,
-    config: &TauriConfig,
-    debug: bool,
-) -> Result<Vec<ArtifactCopy>> {
-    let bundle_dir = if debug {
-        project_root.join("src-tauri/target/debug/bundle")
-    } else {
-        project_root.join("src-tauri/target/release/bundle")
-    };
-    ensure_dir(&bundle_dir)?;
-
-    let mut copies = WalkDir::new(&bundle_dir)
-        .into_iter()
-        .filter_map(Result::ok)
-        .map(|entry| entry.into_path())
-        .filter(|path| is_desktop_distributable(path))
-        .map(|source| {
-            let destination_name = desktop_destination_name(
-                config,
-                &source,
-                debug,
-                std::env::consts::OS,
-                std::env::consts::ARCH,
-            )?;
-            Ok(ArtifactCopy {
-                source,
-                destination_name,
-            })
-        })
-        .collect::<Result<Vec<_>>>()?;
-
-    copies.sort_by(|left, right| left.destination_name.cmp(&right.destination_name));
-
-    if copies.is_empty() {
-        bail!(
-            "No desktop distributable artifacts were found in {}",
-            bundle_dir.display()
-        );
-    }
-
-    Ok(copies)
 }
 
 fn android_artifact_copies(project_root: &Path, config: &TauriConfig) -> Result<Vec<ArtifactCopy>> {
@@ -213,54 +162,6 @@ fn release_asset_name(config: &TauriConfig, suffix: &str) -> String {
     format!("{}-{}-{suffix}", config.product_name, config.version)
 }
 
-fn desktop_destination_name(
-    config: &TauriConfig,
-    source: &Path,
-    debug: bool,
-    os: &str,
-    arch: &str,
-) -> Result<String> {
-    let platform = match os {
-        "windows" => "windows",
-        "macos" => "macos",
-        "linux" => "linux",
-        other => bail!("Unsupported desktop platform: {other}"),
-    };
-    let arch = match arch {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        other => bail!("Unsupported desktop architecture: {other}"),
-    };
-    let extension = if source
-        .file_name()
-        .and_then(|value| value.to_str())
-        .is_some_and(|name| name.ends_with(".AppImage"))
-    {
-        "AppImage"
-    } else {
-        source
-            .extension()
-            .and_then(|value| value.to_str())
-            .with_context(|| {
-                format!(
-                    "Desktop artifact is missing an extension: {}",
-                    source.display()
-                )
-            })?
-    };
-    let variant = match (platform, extension, debug) {
-        ("windows", "exe", false) => "-setup",
-        ("windows", "exe", true) => "-setup-DEBUG",
-        (_, _, true) => "-DEBUG",
-        _ => "",
-    };
-
-    Ok(release_asset_name(
-        config,
-        &format!("{platform}-{arch}{variant}.{extension}"),
-    ))
-}
-
 fn android_destination_name(config: &TauriConfig, abi: &str) -> Option<String> {
     let abi = match abi {
         "arm" | "armeabi-v7a" => "armeabi-v7a",
@@ -278,25 +179,6 @@ fn ios_destination_name(config: &TauriConfig, testflight: bool) -> String {
         } else {
             "ios-arm64.ipa"
         },
-    )
-}
-
-fn is_desktop_distributable(path: &Path) -> bool {
-    if !path.is_file() {
-        return false;
-    }
-
-    if path
-        .file_name()
-        .and_then(|value| value.to_str())
-        .is_some_and(|name| name.ends_with(".AppImage"))
-    {
-        return true;
-    }
-
-    matches!(
-        path.extension().and_then(|value| value.to_str()),
-        Some("dmg" | "deb" | "rpm" | "msi" | "exe")
     )
 }
 

@@ -41,7 +41,7 @@ test('device cards put unpaired nearby devices first, then paired targets by rec
             lanDevice('lan-old', 'Old phone', 1000),
             lanDevice('lan-never-b', 'Beta'),
             lanDevice('lan-never-a', 'Alpha'),
-            lanDevice('lan-new', 'Desktop', 2000),
+            lanDevice('lan-new', 'Tablet', 2000),
         ],
         servers: [ttServer('tt-1', 'Relay', 3000)],
         nearbyDevices: [nearby('nb-1', 'Nearby one'), nearby('nb-2', 'Nearby two')],

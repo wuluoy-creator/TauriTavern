@@ -59,7 +59,7 @@ export function Settings({ draft, setDraft, options, actions, busy, error, dirty
                             value={context.text} onChange={event => onContextChange(event.target.value)} /><span aria-hidden="true">k</span>
                     </span></label>)}
             </div>
-            {!actions.isMobile() && <label className="ttia-field ttia-desktop-width">
+            {!actions.isMobile() && <label className="ttia-field ttia-content-width">
                 <span>{tr('contentWidth')}<span>{contentWidth}%</span></span>
                 <input type="range" min={40} max={100} step={5} value={contentWidth} aria-label={tr('contentWidth')}
                     onChange={event => onContentWidthChange(event.target.valueAsNumber)} />

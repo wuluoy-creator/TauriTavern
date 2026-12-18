@@ -4784,25 +4784,6 @@ textarea.ttas-json {
     overflow: auto;
 }
 
-.ttas-skill-import-kind {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    padding: 8px 8px 0;
-}
-
-.ttas-skill-import-directory-hint {
-    grid-column: 1 / -1;
-    color: color-mix(in srgb, var(--SmartThemeBodyColor) 62%, transparent);
-    font-size: 0.72rem;
-    line-height: 1.2;
-    visibility: hidden;
-}
-
-.ttas-skill-import-directory-hint.visible {
-    visibility: visible;
-}
-
 .ttas-scope-option {
     position: relative;
     display: grid;

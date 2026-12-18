@@ -99,10 +99,6 @@ pub struct DynamicThemeSettings {
     pub night_wallpaper: String,
 }
 
-fn default_close_to_tray_on_close() -> bool {
-    true
-}
-
 fn default_generation_notifications_enabled() -> bool {
     true
 }
@@ -381,8 +377,6 @@ pub struct TauriTavernSettings {
     pub codemirror_editor_enabled: bool,
     #[serde(default)]
     pub chat_backups: ChatBackupSettings,
-    #[serde(default = "default_close_to_tray_on_close")]
-    pub close_to_tray_on_close: bool,
     #[serde(default = "default_generation_notifications_enabled")]
     pub generation_notifications_enabled: bool,
     #[serde(default)]
@@ -404,7 +398,7 @@ pub struct TauriTavernSettings {
     /// iOS-only distribution policy (profile + capability overrides).
     ///
     /// NOTE: This field is intentionally stored as raw JSON to ensure:
-    /// - desktop builds can load settings exported from iOS even if the policy schema changes
+    /// - Android can load settings exported from iOS even if the policy schema changes
     /// - iOS builds can validate the schema strictly at runtime (fail-fast) without forcing
     ///   non-iOS platforms to parse/apply it.
     #[serde(default)]
@@ -422,7 +416,6 @@ impl Default for TauriTavernSettings {
             cold_swipes_enabled: false,
             codemirror_editor_enabled: default_codemirror_editor_enabled(),
             chat_backups: ChatBackupSettings::default(),
-            close_to_tray_on_close: default_close_to_tray_on_close(),
             generation_notifications_enabled: default_generation_notifications_enabled(),
             request_proxy: RequestProxySettings::default(),
             allow_keys_exposure: false,

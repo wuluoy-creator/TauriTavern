@@ -102,7 +102,7 @@ export function captureBrowserErrors(window) {
 
 // The fixture is the backend: it lives in the test page and outlives application frames, as the native host
 // outlives a WebView reload.
-export async function createFrontend({ identity = HOSTS.windows, fixture } = {}) {
+export async function createFrontend({ identity = HOSTS.ios, fixture } = {}) {
     const frame = document.createElement('iframe');
     frame.src = '/__test/frontend.html';
     const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));

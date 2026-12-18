@@ -34,16 +34,8 @@ pub(super) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     app.manage(Arc::new(HttpClientPool::new(crate::product::USER_AGENT)));
     super::resources::install_bundled_templates(app, &app_handle);
 
-    #[cfg(desktop)]
-    // Desktop window-state needs the resolved data root and must be installed
-    // before the main window exists. The main window restores state manually.
-    super::window::install_window_state_plugin(&app_handle, &runtime_paths.data_root)?;
-
     // 3. Bring up observability before emitting user-visible startup diagnostics.
     super::observability::install(app, &app_handle, &runtime_paths)?;
-
-    #[cfg(desktop)]
-    super::observability::emit_pending_runtime_migration_error(&runtime_paths);
 
     tracing::debug!("Starting TauriTavern application");
 
@@ -60,15 +52,7 @@ pub(super) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     // 4. Resource state must be managed before the first webview can request
     // browser-visible assets.
     let host_resource_service = super::resources::install_runtime_resources(app, &runtime_paths);
-    let _main_window = super::window::create_main_window(app, host_resource_service)?;
-
-    #[cfg(all(desktop, not(windows)))]
-    super::shutdown::install_window_close_handler(&_main_window);
-
-    #[cfg(target_os = "windows")]
-    // Windows tray owns close-to-tray window behavior and keeps its managed state
-    // alive for runtime settings updates.
-    super::window::install_windows_tray(&app_handle, &_main_window)?;
+    super::window::create_main_window(app, host_resource_service)?;
 
     // 5. Backend initialization loads user settings and builds AppState off the
     // shell critical path.
@@ -108,8 +92,4 @@ pub(crate) fn apply_startup_profile(app_handle: &AppHandle, startup_profile: &St
         .set_avatar_persona_original_images_enabled(
             tauritavern_settings.avatar_persona_original_images_enabled,
         );
-    #[cfg(target_os = "windows")]
-    app_handle
-        .state::<Arc<crate::presentation::windows_tray::WindowsTrayState>>()
-        .set_close_to_tray_on_close(tauritavern_settings.close_to_tray_on_close);
 }

@@ -35,13 +35,9 @@ const mountedEditors = new WeakMap();
 function isolatesEditor() {
     const platform = hostPlatform();
     switch (platform) {
-        case 'windows':
         case 'android':
-        case 'ohos':
             return true;
-        case 'macos':
         case 'ios':
-        case 'linux':
             return false;
         default:
             throw new Error(`Unsupported host platform: ${platform}`);

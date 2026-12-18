@@ -313,7 +313,7 @@ export function isDigitsOnly(str) {
 
 /**
  * Gets a drag delay for sortable elements. This is to prevent accidental drags when scrolling.
- * @returns {number} The delay in milliseconds. 50ms for desktop, 750ms for mobile.
+ * @returns {number} The delay in milliseconds. 750ms for mobile interactions, 50ms otherwise.
  */
 export function getSortableDelay() {
     return isMobile() ? 750 : 50;

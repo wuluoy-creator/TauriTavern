@@ -23,12 +23,8 @@ body:
     attributes:
       label: 运行平台 / Platform
       options:
-        - Windows
-        - macOS
-        - Linux
         - Android
         - iOS
-        - HarmonyOS
     validations:
       required: true
 
@@ -45,7 +41,7 @@ body:
     id: system
     attributes:
       label: 系统与设备 / System and device
-      description: 请包括操作系统版本；移动端请提供设备型号。WebView 版本已知时也请附上。 / Include the OS version and, on mobile, the device model. Add the WebView version if known.
+      description: 请提供操作系统版本和设备型号。WebView 版本已知时也请附上。 / Include the OS version and device model. Add the WebView version if known.
       placeholder: Android 15, Pixel 7, Android System WebView 138
     validations:
       required: true

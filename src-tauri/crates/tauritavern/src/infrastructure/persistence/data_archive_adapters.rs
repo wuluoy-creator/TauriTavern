@@ -61,7 +61,6 @@ impl DataArchiveFileGateway for TauriDataArchiveFileGateway {
     fn prepare_import_archive(
         &self,
         archive_path: &Path,
-        archive_is_temporary: bool,
         job_id: &str,
     ) -> Result<ImportArchiveExecutionRequest, DomainError> {
         if !archive_path.is_file() {
@@ -82,11 +81,7 @@ impl DataArchiveFileGateway for TauriDataArchiveFileGateway {
             DomainError::InternalError(format!("Failed to create job workspace: {}", error))
         })?;
 
-        let archive_path = match prepare_import_archive_path(
-            archive_path,
-            &workspace_root,
-            archive_is_temporary,
-        ) {
+        let archive_path = match prepare_import_archive_path(archive_path, &workspace_root) {
             Ok(archive_path) => archive_path,
             Err(error) => {
                 cleanup_directory(&workspace_root);
@@ -241,12 +236,7 @@ fn full_export_staging_file_name(job_id: &str) -> String {
 fn prepare_import_archive_path(
     source_archive_path: &Path,
     workspace_root: &Path,
-    archive_is_temporary: bool,
 ) -> Result<PathBuf, DomainError> {
-    if !archive_is_temporary {
-        return Ok(source_archive_path.to_path_buf());
-    }
-
     let staged_archive_path = workspace_root.join("import.archive");
     if fs::rename(source_archive_path, &staged_archive_path).is_ok() {
         return Ok(staged_archive_path);

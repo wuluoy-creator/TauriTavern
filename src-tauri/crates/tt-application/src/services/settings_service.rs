@@ -175,10 +175,6 @@ impl SettingsService {
             || settings.chat_backups.max_total_files != previous_chat_backups.max_total_files
             || settings.chat_backups.max_total_bytes != previous_chat_backups.max_total_bytes;
 
-        if let Some(close_to_tray_on_close) = dto.close_to_tray_on_close {
-            settings.close_to_tray_on_close = close_to_tray_on_close;
-        }
-
         if let Some(generation_notifications_enabled) = dto.generation_notifications_enabled {
             settings.generation_notifications_enabled = generation_notifications_enabled;
         }
@@ -765,7 +761,6 @@ mod tests {
                     max_total_files: Some(-1),
                     max_total_bytes: Some(0),
                 }),
-                close_to_tray_on_close: None,
                 generation_notifications_enabled: Some(false),
                 avatar_persona_original_images_enabled: None,
                 dev: None,
@@ -832,7 +827,6 @@ mod tests {
             chat_virtualization_enabled: None,
             cold_swipes_enabled: None,
             codemirror_editor_enabled: None,
-            close_to_tray_on_close: None,
             generation_notifications_enabled: None,
             avatar_persona_original_images_enabled: None,
             dev: None,
@@ -901,7 +895,6 @@ mod tests {
                 chat_virtualization_enabled: None,
                 cold_swipes_enabled: None,
                 codemirror_editor_enabled: None,
-                close_to_tray_on_close: None,
                 generation_notifications_enabled: None,
                 avatar_persona_original_images_enabled: None,
                 dev: None,

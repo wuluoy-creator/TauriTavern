@@ -121,7 +121,6 @@ export function createTauriTavernSettingsState(settings) {
             maxTotalFiles,
             maxTotalBytes,
         },
-        closeToTrayOnClose: Boolean(settings.close_to_tray_on_close),
         generationNotificationsEnabled,
         requestProxy: {
             enabled: Boolean(settings.request_proxy?.enabled),
@@ -140,21 +139,5 @@ export function createTauriTavernSettingsState(settings) {
         },
         promptCacheTtl: PROMPT_CACHE_TTL_VALUES.includes(rawPromptCacheTtl) ? rawPromptCacheTtl : 'off',
         promptCacheTtlSource: rawPromptCacheTtl,
-    };
-}
-
-/**
- * @param {Record<string, any> | null} runtimePaths
- */
-export function createDataRootState(runtimePaths) {
-    if (!runtimePaths) {
-        return null;
-    }
-
-    return {
-        currentDataRoot: String(runtimePaths.data_root || '').trim(),
-        configuredDataRoot: String(runtimePaths.configured_data_root || '').trim(),
-        migrationPending: Boolean(runtimePaths.migration_pending),
-        migrationError: String(runtimePaths.migration_error || '').trim(),
     };
 }

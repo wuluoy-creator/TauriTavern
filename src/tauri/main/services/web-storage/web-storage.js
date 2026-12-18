@@ -25,16 +25,12 @@ function localStorageAccounting() {
     switch (platform) {
         // WebKit stores Latin-1 strings with one byte per character and other strings with two.
         case 'ios':
-        case 'macos':
-        case 'linux':
             return {
                 quotaBytes: 5 * MiB,
                 charge: (/** @type {string} */ text) => text.length * (NON_LATIN1.test(text) ? 2 : 1),
             };
         // Chromium charges two bytes per UTF-16 code unit.
-        case 'windows':
         case 'android':
-        case 'ohos':
             return {
                 quotaBytes: 10 * MiB,
                 charge: (/** @type {string} */ text) => text.length * 2,

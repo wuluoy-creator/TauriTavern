@@ -7,20 +7,18 @@ use std::process::Command;
 use sha2::{Digest, Sha256};
 
 fn main() {
-    println!("cargo:rustc-check-cfg=cfg(embedded_resources)");
-    let embedded_resources = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android")
-        || std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("ohos");
+    println!("cargo:rustc-check-cfg=cfg(embedded_resources, mobile, dev)");
+    let target = std::env::var("CARGO_CFG_TARGET_OS").expect("Cargo provides the target OS");
+    let embedded_resources = target == "android";
     if embedded_resources {
         println!("cargo:rustc-cfg=embedded_resources");
     }
-    let needs_embedded_resources =
-        embedded_resources || std::env::var_os("CARGO_FEATURE_PORTABLE").is_some();
-    emit_ios_factory_profile();
+    emit_ios_factory_profile(target == "ios");
 
     // These are the frontend/resource directories that feed generated Rust artifacts.
     println!("cargo:rerun-if-changed=../../../default/content");
     println!("cargo:rerun-if-changed=../../../default/skills");
-    if needs_embedded_resources {
+    if embedded_resources {
         println!("cargo:rerun-if-changed=../../../src/scripts/templates");
         println!("cargo:rerun-if-changed=../../../src/scripts/extensions");
     }
@@ -31,8 +29,12 @@ fn main() {
 
     emit_git_build_metadata();
 
-    if let Err(error) = generate_resource_artifacts(needs_embedded_resources) {
+    if let Err(error) = generate_resource_artifacts(embedded_resources) {
         panic!("Failed to generate resource artifacts: {}", error);
+    }
+
+    if !matches!(target.as_str(), "android" | "ios") {
+        return;
     }
 
     // `capabilities/pilot/` grants the pilot plugin, which only devtools-pilot builds compile.
@@ -54,14 +56,10 @@ fn main() {
     .expect("Failed to build Tauri application")
 }
 
-fn emit_ios_factory_profile() {
+fn emit_ios_factory_profile(ios: bool) {
     println!("cargo:rerun-if-env-changed=TAURITAVERN_IOS_POLICY_PROFILE");
     let value = std::env::var("TAURITAVERN_IOS_POLICY_PROFILE").unwrap_or_default();
-    let profile = if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
-        value.trim()
-    } else {
-        ""
-    };
+    let profile = if ios { value.trim() } else { "" };
     match profile {
         "" | "full" | "ios_internal_full" | "ios_external_beta" => {}
         _ => panic!("Unsupported TAURITAVERN_IOS_POLICY_PROFILE: {profile:?}"),

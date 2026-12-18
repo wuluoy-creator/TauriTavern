@@ -140,8 +140,7 @@ impl AppState {
         startup_profile: StartupProfile,
     ) -> Result<Self, DomainError> {
         tracing::info!(
-            "Initializing application in {:?} mode with data root: {:?}",
-            runtime_paths.mode,
+            "Initializing application with data root: {:?}",
             runtime_paths.data_root
         );
 

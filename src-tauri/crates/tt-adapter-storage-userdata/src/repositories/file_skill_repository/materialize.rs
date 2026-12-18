@@ -38,27 +38,6 @@ impl FileSkillRepository {
     ) -> Result<Vec<SkillImportInput>, DomainError> {
         self.ensure_layout().await?;
         match input {
-            SkillImportInput::Directory {
-                path,
-                skill_root: None,
-                source,
-            } => tokio::task::spawn_blocking(move || {
-                let directory = PathBuf::from(&path);
-                discover_skill_roots(&directory)?
-                    .into_iter()
-                    .map(|root| {
-                        Ok(SkillImportInput::Directory {
-                            path: path.clone(),
-                            skill_root: skill_root_within(&directory, &root)?,
-                            source: source.clone(),
-                        })
-                    })
-                    .collect()
-            })
-            .await
-            .map_err(|error| {
-                DomainError::InternalError(format!("Skill discovery task failed: {error}"))
-            })?,
             SkillImportInput::ArchiveFile {
                 path,
                 skill_root: None,
@@ -104,26 +83,6 @@ impl FileSkillRepository {
         }
     }
 
-    pub(super) async fn copy_import_directory(
-        &self,
-        source: &Path,
-        destination: &Path,
-    ) -> Result<(), DomainError> {
-        let (source, destination) = (source.to_path_buf(), destination.to_path_buf());
-        tokio::task::spawn_blocking(move || {
-            for root in discover_skill_roots(&source)? {
-                let target = match skill_root_within(&source, &root)? {
-                    Some(relative) => destination.join(relative),
-                    None => destination.clone(),
-                };
-                copy_dir_contents(&root, &target)?;
-            }
-            Ok(())
-        })
-        .await
-        .map_err(|error| DomainError::InternalError(format!("Skill copy task failed: {error}")))?
-    }
-
     pub(super) async fn materialize_input(
         &self,
         input: &SkillImportInput,
@@ -154,21 +113,6 @@ impl FileSkillRepository {
                         ))
                     })?;
                     write_inline_files(files, &package_root)?;
-                    Ok(PreparedImport {
-                        cleanup_root: staging_dir.clone(),
-                        package_root,
-                        source: source.clone(),
-                    })
-                }
-                SkillImportInput::Directory {
-                    path,
-                    skill_root,
-                    source,
-                } => {
-                    let selected_root =
-                        select_skill_root(&PathBuf::from(path), skill_root.as_deref())?;
-                    let package_root = staging_dir.join("package");
-                    copy_dir_contents(&selected_root, &package_root)?;
                     Ok(PreparedImport {
                         cleanup_root: staging_dir.clone(),
                         package_root,

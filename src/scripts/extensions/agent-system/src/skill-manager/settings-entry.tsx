@@ -63,7 +63,6 @@ function createDeps(): SkillManagerDeps {
         syncMovePortability: syncSkillMovePortability,
         syncWritePortability: syncSkillWritePortability,
         syncDeletePortability: syncSkillDeletePortability,
-        supportsDirectoryImport: requireSkillApi().isDirectoryImportAvailable(),
         errorText,
         reportError,
         logError: (message, error) => console.error(`[AgentSystem:SkillManager] ${message}:`, error),

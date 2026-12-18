@@ -18,15 +18,8 @@ pub(super) fn configure() {
 }
 
 /// Every CPU the device has, online or not.
-#[cfg(unix)]
 fn device_cpus() -> Option<NonZeroUsize> {
     // SAFETY: sysconf only reads a system value.
     let cpus = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_CONF) };
     usize::try_from(cpus).ok().and_then(NonZeroUsize::new)
-}
-
-/// Every CPU the device has. Windows does not take cores offline.
-#[cfg(windows)]
-fn device_cpus() -> Option<NonZeroUsize> {
-    std::thread::available_parallelism().ok()
 }

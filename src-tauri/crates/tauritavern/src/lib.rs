@@ -1,3 +1,7 @@
+#![cfg(any(mobile, test, feature = "perf"))]
+// Test and perf harnesses use the backend without registering the full native command surface.
+#![cfg_attr(not(mobile), allow(dead_code))]
+
 mod app;
 mod infrastructure;
 mod observability_targets;
@@ -7,7 +11,8 @@ mod platform;
 mod presentation;
 mod product;
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[cfg(mobile)]
+#[tauri::mobile_entry_point]
 pub fn run() {
     app::host::run();
 }

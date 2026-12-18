@@ -85,7 +85,6 @@ export function buildTauriTavernSettingsUpdate(initial, draft) {
         nextChatBackupMaxTotalValue,
         nextChatBackupMaxTotalUnit,
     );
-    const nextCloseToTrayOnClose = Boolean(draft.closeToTrayOnClose);
     const nextGenerationNotificationsEnabled = draft.generationNotificationsEnabled;
     if (typeof nextGenerationNotificationsEnabled !== 'boolean') {
         throw new TypeError('Generation notifications setting must be a boolean');
@@ -133,7 +132,6 @@ export function buildTauriTavernSettingsUpdate(initial, draft) {
         || hasChatBackupMaxFilesPerPrefixChange
         || hasChatBackupMaxTotalFilesChange
         || hasChatBackupMaxTotalBytesChange;
-    const hasCloseToTrayOnCloseChange = nextCloseToTrayOnClose !== initial.closeToTrayOnClose;
     const hasGenerationNotificationsEnabledChange =
         nextGenerationNotificationsEnabled !== initial.generationNotificationsEnabled;
     const hasDynamicThemeChange = nextDynamicThemeEnabled !== initial.dynamicTheme.themeEnabled
@@ -157,7 +155,6 @@ export function buildTauriTavernSettingsUpdate(initial, draft) {
         coldSwipesEnabled: hasColdSwipesChange,
         codeMirrorEditorEnabled: hasCodeMirrorEditorEnabledChange,
         chatBackups: hasChatBackupsChange,
-        closeToTrayOnClose: hasCloseToTrayOnCloseChange,
         generationNotificationsEnabled: hasGenerationNotificationsEnabledChange,
         dynamicTheme: hasDynamicThemeChange,
         avatarPersonaOriginalImagesEnabled: hasAvatarPersonaOriginalImagesEnabledChange,
@@ -203,9 +200,6 @@ export function buildTauriTavernSettingsUpdate(initial, draft) {
             chatBackups.max_total_bytes = nextChatBackupMaxTotalBytes;
         }
         patch.chat_backups = chatBackups;
-    }
-    if (hasCloseToTrayOnCloseChange) {
-        patch.close_to_tray_on_close = nextCloseToTrayOnClose;
     }
     if (hasGenerationNotificationsEnabledChange) {
         patch.generation_notifications_enabled = nextGenerationNotificationsEnabled;
@@ -263,7 +257,6 @@ export function buildTauriTavernSettingsUpdate(initial, draft) {
                 maxTotalFiles: nextChatBackupMaxTotalFiles,
                 maxTotalBytes: nextChatBackupMaxTotalBytes,
             },
-            closeToTrayOnClose: nextCloseToTrayOnClose,
             generationNotificationsEnabled: nextGenerationNotificationsEnabled,
             dynamicTheme: {
                 themeEnabled: nextDynamicThemeEnabled,

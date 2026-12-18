@@ -1,6 +1,6 @@
 import { callGenericPopup, POPUP_RESULT, POPUP_TYPE } from '../../../popup.js';
 import { getCurrentLocale, translate } from '../../../i18n.js';
-import { invoke, pickDataRoot, updateTauriTavernSettings } from '../../../../tauri-bridge.js';
+import { invoke, updateTauriTavernSettings } from '../../../../tauri-bridge.js';
 import { isCommandCancelled } from '../../../util/command-error-utils.js';
 import { runTaskOrPopup, showErrorPopup } from './popup-utils.js';
 import {
@@ -28,7 +28,7 @@ const HELP_TOPICS = {
         title: 'Embedded Runtime',
         lines: [
             'Embedded Runtime help: off',
-            'Embedded Runtime help: auto',
+            'Auto uses the Power Saver profile.',
             'Embedded Runtime help: balanced',
             'Embedded Runtime help: saver',
         ],
@@ -85,14 +85,6 @@ const HELP_TOPICS = {
         lines: [
             'Shows generation progress and notifies you when generation ends.',
             'On Android and iOS, the system strictly limits generation by apps in the background. When this is off, leaving the app may let the system pause or end the generation.',
-        ],
-    },
-    closeToTray: {
-        title: 'Minimize to tray on close (Windows)',
-        lines: [
-            'Minimize to tray help: on',
-            'Minimize to tray help: off',
-            'Minimize to tray help: exit',
         ],
     },
     claudePromptCache: {
@@ -383,48 +375,6 @@ async function confirmChatBackupHistoryPurge() {
     return result === POPUP_RESULT.AFFIRMATIVE;
 }
 
-async function chooseDataRoot() {
-    const confirm = createPopupColumn();
-    const title = document.createElement('b');
-    title.textContent = translate('Change Data Directory');
-    const hint = document.createElement('div');
-    hint.textContent = translate('The app will migrate data on next startup. Restart is required.');
-    confirm.append(title, hint);
-
-    const confirmation = await callGenericPopup(confirm, POPUP_TYPE.CONFIRM, '', {
-        okButton: translate('Confirm'),
-        cancelButton: translate('Cancel'),
-        allowVerticalScrolling: true,
-        wide: false,
-        large: false,
-    });
-    if (confirmation !== POPUP_RESULT.AFFIRMATIVE) {
-        return null;
-    }
-
-    const selected = await pickDataRoot();
-    if (!selected) {
-        return null;
-    }
-
-    const saved = createPopupColumn();
-    const message = document.createElement('div');
-    message.textContent = translate('Data directory saved. Restart to apply.');
-    const pathPreview = document.createElement('pre');
-    pathPreview.style.margin = '0';
-    pathPreview.style.whiteSpace = 'pre-wrap';
-    pathPreview.textContent = selected;
-    saved.append(message, pathPreview);
-    await callGenericPopup(saved, POPUP_TYPE.TEXT, '', {
-        okButton: translate('OK'),
-        allowVerticalScrolling: true,
-        wide: false,
-        large: false,
-    });
-
-    return selected;
-}
-
 async function setKeysExposure(allowed) {
     try {
         await invoke('set_keys_exposure', { allowed, locale: getCurrentLocale() });
@@ -451,7 +401,6 @@ async function setRequestProxy(settings) {
 
 function createSettingsActions(backgroundOptions) {
     return {
-        chooseDataRoot: () => runTaskOrPopup(chooseDataRoot),
         setKeysExposure: (allowed) => runTaskOrPopup(() => setKeysExposure(allowed)),
         chooseWallpaper: (request) => runTaskOrPopup(() => chooseWallpaper(backgroundOptions, request)),
         showHelp: (topicId) => runTaskOrPopup(() => showHelpTopic(topicId)),

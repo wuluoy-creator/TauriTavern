@@ -178,7 +178,6 @@ SillyTavern frontend / extension / script
 ```text
 src-tauri/crates/tauritavern/src/
 ├── lib.rs                 # mobile entry / host lib entry，只转入 app::host::run()
-├── main.rs                # desktop entry
 ├── app/
 │   ├── host/              # Tauri builder、plugin、setup、window、resources、shutdown
 │   ├── composition.rs     # composition root 入口
@@ -187,7 +186,7 @@ src-tauri/crates/tauritavern/src/
 │   └── startup_profile.rs # 启动期 settings / policy snapshot
 ├── presentation/          # Tauri commands、CommandError、web resource adapter
 ├── infrastructure/        # Tauri-bound infrastructure
-├── platform/              # 宿主身份、iOS/UIKit、macOS/WebView、native UI glue
+├── platform/              # 宿主身份、Android/iOS WebView 和原生 UI
 └── perf.rs, perf/         # 后端性能重放（`perf` feature，见 CurrentState/PerfBaseline.md）
 ```
 
@@ -224,7 +223,7 @@ setup 不会因用户数据失败。宿主设置与 iOS 策略的启动快照（
 
 当前合理留在 host 的例子：
 
-- runtime path 和数据目录选择引导配置。
+- 应用数据目录和暂存路径。
 - bundled resource 读取。
 - logging / Dev observability 中需要 Tauri event 或 AppHandle 的部分。
 - Data Archive 的 Tauri file picker/share glue。
@@ -235,12 +234,11 @@ setup 不会因用户数据失败。宿主设置与 iOS 策略的启动快照（
 
 ### 6.4 平台事实
 
-编译目标只在 host crate 读取：`platform/identity.rs` 的 `HOST_IDENTITY`（`HostPlatform` + `HostKind`，类型在 `tt-contracts::host`）是唯一来源，同时注入前端（见 `docs/FrontendHostContract.md` §2.2）。
+原生应用以 Android 或 iOS 为目标。`platform/identity.rs` 的 `HOST_PLATFORM`（`tt-contracts::host::HostPlatform`）由编译目标确定，并注入前端（见 `docs/FrontendHostContract.md` §2.2）。
 
-- `HostKind` 取 Tauri 的 `desktop` / `mobile` 编译别名，与命令和插件的门控一致。OpenHarmony 的 `target_os` 是 `linux`，以 `target_env = "ohos"` 区分。
-- host 内外壳类别用 `cfg(desktop)` / `cfg(mobile)`，系统 API 用 `target_os` / `target_env`。`Cargo.toml` 的 target 依赖表看不到这两个别名，是唯一需要写完整平台组合的地方。
-- 非 host crate 不读平台（`desktop` / `mobile` 在那里恒为假），cfg 只用于依赖或系统 API 能否编译；行为差异由 composition root 注入事实（如 `HostKind`）或数值（如 IPC 帧预算）。
-- 为每个平台选择实现时，`match` 列出全部平台、不写通配；某个平台独有的处理用正向条件。
+- 两个原生目标共用 `lib.rs` 的移动入口；`cfg(mobile)` 区分原生入口与开发机运行的测试、性能回放。回放使用 Tauri mock runtime，不启动原生外壳。
+- 系统 API 的编译门控用 `target_os`。adapter 不从宿主机器推断应用平台；用例行为所需事实或数值（如 IPC 帧预算）由宿主注入。
+- 为每个平台选择实现时，`match` 列全 `HostPlatform`，不写通配分支。
 
 `pnpm run check:platform` 检查各 crate 源码是否遵守以上约束，报错指向本节。
 
@@ -330,13 +328,12 @@ adapter 是外层细节，但不是可以任意堆放的 common bucket。一个 
 - `OpenAI Settings`
 - `TextGen Settings`
 
-TauriTavern 用户数据中的私有状态放在 `_tauritavern` 下，例如 agent workspace、agent profiles、skills、prompt cache、legacy extension source metadata、LLM connections。能够授予宿主权限的安全状态不属于用户数据：自定义端点 grant 存在 `app_root/security`，不会随可切换的 `data_root`、备份或导入迁移。[安全模式](CurrentState/SafeMode.md)的启动记录 `app_root/safe-mode.json` 同样属于安装：setup 在读取任何用户数据之前计入本次启动，由它决定本次启动是询问还是执行安全模式。
+TauriTavern 用户数据中的私有状态放在 `_tauritavern` 下，例如 agent workspace、agent profiles、skills、prompt cache、legacy extension source metadata、LLM connections。能够授予宿主权限的安全状态不属于用户数据：自定义端点 grant 存在 `app_root/security`，不进入用户备份或导入归档。[安全模式](CurrentState/SafeMode.md)的启动记录 `app_root/safe-mode.json` 同样属于安装：setup 在读取任何用户数据之前计入本次启动，由它决定本次启动是询问还是执行安全模式。
 
 权威代码入口：
 
 - `src-tauri/crates/tt-adapter-storage-core/src/file_system.rs`
 - `src-tauri/crates/tt-domain/src/models/user_directory.rs`
-- 桌面数据目录选择现状见 `docs/CurrentState/DataDirectorySelection.md`
 
 设置分区与迁移归 `tt-adapter-storage-core` 的设置仓储，前端 API 保持完整设置对象。分区文件保存写入时的 JSON 原文：仓储只展开分区路由、修复与 Persona 用到的字段，其余内容（主要是扩展数据）按原文搬运；字节不变的文件不重写。同步约定见 [Sync](CurrentState/Sync.md#独立设置范围)。
 

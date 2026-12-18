@@ -1,6 +1,5 @@
 import { applyWindowBackdrop } from './window-backdrop.js';
 import { isWindowPortrait, subscribeWindowSnapshot } from './util/window-layout.js';
-import { isMobileHost } from './util/host-identity.js';
 import { Fuse, Handlebars } from '../lib.js';
 
 import {
@@ -1003,17 +1002,13 @@ function applyToastrPosition() {
     $(`#toastr_position option[value="${power_user.toastr_position}"]`).prop('selected', true);
 }
 
-function isMobilePortraitViewport() {
-    return isMobileHost() && isWindowPortrait();
-}
-
 function getEffectiveChatWidth() {
-    return isMobilePortraitViewport() ? MOBILE_PORTRAIT_CHAT_WIDTH_VW : power_user.chat_width;
+    return isWindowPortrait() ? MOBILE_PORTRAIT_CHAT_WIDTH_VW : power_user.chat_width;
 }
 
 function applyChatWidth(type) {
     const effectiveChatWidth = getEffectiveChatWidth();
-    const isChatWidthForced = isMobilePortraitViewport();
+    const isChatWidthForced = isWindowPortrait();
     const chatWidthSlider = $('#chat_width_slider');
     const chatWidthCounter = $('#chat_width_slider_counter');
 
@@ -3330,91 +3325,17 @@ jQuery(() => {
         });
     });
 
-    const reportZoomLevelDebounced = debounce(() => {
-        const zoomLevel = parseFloat(Number(window.devicePixelRatio).toFixed(2)) || 1;
-        const winWidth = window.innerWidth;
-        const winHeight = window.innerHeight;
-        const originalWidth = winWidth * zoomLevel;
-        const originalHeight = winHeight * zoomLevel;
-        console.debug(`Window resize: ${coreTruthWinWidth}x${coreTruthWinHeight} -> ${window.innerWidth}x${window.innerHeight}`);
-        console.debug(`Zoom: ${zoomLevel}, X:${winWidth}, Y:${winHeight}, original: ${originalWidth}x${originalHeight} `);
-        return zoomLevel;
-    });
-
-    var coreTruthWinWidth = window.innerWidth;
-    var coreTruthWinHeight = window.innerHeight;
+    let viewportWidth = window.innerWidth;
 
     subscribeWindowSnapshot(() => applyChatWidth('forced'));
 
-    $(window).on('resize', async () => {
+    $(window).on('resize', () => {
         const nextWidth = window.innerWidth;
-        const nextHeight = window.innerHeight;
-        const isMobileResize = isMobileHost();
-        const hasWidthChange = nextWidth !== coreTruthWinWidth;
-
-        // IME open/close is height-only on mobile; keep resize side effects for
-        // real viewport geometry changes instead of keyboard churn.
-        if (!isMobileResize || hasWidthChange) {
-            adjustAutocompleteDebounced();
-            setHotswapsDebounced();
-        }
-
-        if (isMobileResize) {
-            coreTruthWinWidth = nextWidth;
-            coreTruthWinHeight = nextHeight;
-            return;
-        }
-
-        reportZoomLevelDebounced();
-
-        //attempt to scale movingUI elements naturally across window resizing/zooms
-        //this will still break if the zoom level causes mobile styles to come into play.
-        const scaleY = parseFloat(Number(nextHeight / coreTruthWinHeight).toFixed(4));
-        const scaleX = parseFloat(Number(nextWidth / coreTruthWinWidth).toFixed(4));
-
-        if (Object.keys(power_user.movingUIState).length > 0) {
-            for (var elmntName of Object.keys(power_user.movingUIState)) {
-                var elmntState = power_user.movingUIState[elmntName];
-                var oldHeight = elmntState.height;
-                var oldWidth = elmntState.width;
-                var oldLeft = elmntState.left;
-                var oldTop = elmntState.top;
-                var oldBottom = elmntState.bottom;
-                var oldRight = elmntState.right;
-                var newHeight, newWidth, newTop, newBottom, newLeft, newRight;
-
-                newHeight = Number(oldHeight * scaleY).toFixed(0);
-                newWidth = Number(oldWidth * scaleX).toFixed(0);
-                newLeft = Number(oldLeft * scaleX).toFixed(0);
-                newTop = Number(oldTop * scaleY).toFixed(0);
-                newBottom = Number(oldBottom * scaleY).toFixed(0);
-                newRight = Number(oldRight * scaleX).toFixed(0);
-                try {
-                    var elmnt = $('#' + $.escapeSelector(elmntName));
-                    if (elmnt.length) {
-                        console.log(`scaling ${elmntName} by ${scaleX}x${scaleY} to ${newWidth}x${newHeight}`);
-                        elmnt.css('height', newHeight);
-                        elmnt.css('width', newWidth);
-                        elmnt.css('inset', `${newTop}px ${newRight}px ${newBottom}px ${newLeft}px`);
-                        power_user.movingUIState[elmntName].height = newHeight;
-                        power_user.movingUIState[elmntName].width = newWidth;
-                        power_user.movingUIState[elmntName].top = newTop;
-                        power_user.movingUIState[elmntName].bottom = newBottom;
-                        power_user.movingUIState[elmntName].left = newLeft;
-                        power_user.movingUIState[elmntName].right = newRight;
-                    } else {
-                        console.log(`skipping ${elmntName} because it doesn't exist in the DOM`);
-                    }
-                } catch (err) {
-                    console.log(`error occurred while processing ${elmntName}: ${err}`);
-                }
-            }
-        } else {
-            console.debug('aborting MUI reset', Object.keys(power_user.movingUIState).length);
-        }
-        saveSettingsDebounced();
-        coreTruthWinWidth = nextWidth;
-        coreTruthWinHeight = nextHeight;
+        // Keyboard open/close is height-only and should not refresh these controls.
+        if (nextWidth === viewportWidth) return;
+        viewportWidth = nextWidth;
+        adjustAutocompleteDebounced();
+        setHotswapsDebounced();
     });
 
     // Settings that go to settings.json

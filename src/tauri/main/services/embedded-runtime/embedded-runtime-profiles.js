@@ -1,7 +1,5 @@
 // @ts-check
 
-import { isMobileHost } from '../../../../scripts/util/host-identity.js';
-
 import {
     EMBEDDED_RUNTIME_PROFILE_AUTO,
     EMBEDDED_RUNTIME_PROFILE_COMPAT,
@@ -71,9 +69,5 @@ export function resolveEmbeddedRuntimeProfile(profileName) {
         throw new Error(`Unsupported embedded runtime profile: ${normalized}`);
     }
 
-    if (isMobileHost()) {
-        return MOBILE_SAFE_PROFILE;
-    }
-
-    return COMPAT_PROFILE;
+    return MOBILE_SAFE_PROFILE;
 }

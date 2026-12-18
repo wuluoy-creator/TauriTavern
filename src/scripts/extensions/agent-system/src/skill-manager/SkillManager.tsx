@@ -17,14 +17,14 @@ function loadingTitle(item: SkillImportItem, tr: SkillManagerTr): string {
     const sourceKind = skillImportSourceField(item.input, 'kind');
     if (sourceKind === 'manual') return tr('newSkillImport');
     if (sourceKind === 'url') return tr('downloadSkillImport');
-    return tr(item.input.kind === 'directory' ? 'importSkillDirectories' : 'importSkillArchive');
+    return tr('importSkillArchive');
 }
 
 function importIcon(item: SkillImportItem): string {
     const sourceKind = skillImportSourceField(item.input, 'kind');
     if (sourceKind === 'manual') return 'fa-file-circle-plus';
     if (sourceKind === 'url') return 'fa-cloud-arrow-down';
-    return item.input.kind === 'directory' ? 'fa-folder-open' : 'fa-file-import';
+    return 'fa-file-import';
 }
 
 function conflictText(item: SkillImportItem, tr: SkillManagerTr): string {

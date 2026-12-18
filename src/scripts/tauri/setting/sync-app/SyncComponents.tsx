@@ -8,16 +8,13 @@ import type {
     SyncTranslate,
 } from './SyncContract';
 
-const PLATFORM_ICONS: Record<string, { icon: string; label: string }> = {
-    windows: { icon: 'fa-brands fa-windows', label: 'Windows' },
-    macos: { icon: 'fa-brands fa-apple', label: 'macOS' },
-    ios: { icon: 'fa-brands fa-app-store-ios', label: 'iOS' },
-    android: { icon: 'fa-brands fa-android', label: 'Android' },
-    linux: { icon: 'fa-brands fa-linux', label: 'Linux' },
-};
+const PLATFORM_ICONS = new Map([
+    ['ios', { icon: 'fa-brands fa-app-store-ios', label: 'iOS' }],
+    ['android', { icon: 'fa-brands fa-android', label: 'Android' }],
+]);
 
 function SyncPlatformIcon({ platform = '', server = false, tr }: { platform?: string; server?: boolean; tr: SyncTranslate }) {
-    const { icon, label } = PLATFORM_ICONS[platform] || {
+    const { icon, label } = PLATFORM_ICONS.get(platform) ?? {
         icon: `fa-solid ${server ? 'fa-server' : 'fa-display'}`,
         label: tr(server ? 'Server' : 'Device'),
     };

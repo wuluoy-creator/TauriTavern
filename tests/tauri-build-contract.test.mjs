@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('pnpm Tauri wrapper builds clean frontend assets', async () => {
+test('Android build entry point prepares a clean frontend bundle', async () => {
     const distDir = path.join(REPO_ROOT, 'src/dist');
     const staleBundle = path.join(distDir, 'lib.bundle.js');
     await mkdir(distDir, { recursive: true });
@@ -16,7 +16,7 @@ test('pnpm Tauri wrapper builds clean frontend assets', async () => {
 
     const result = spawnSync(
         process.execPath,
-        [path.join(REPO_ROOT, 'scripts/tauri-app.mjs'), '--prepare-frontend', '--help'],
+        [path.join(REPO_ROOT, 'scripts/tauri-app.mjs'), '--prepare-frontend', 'android', 'build', '--help'],
         {
             cwd: REPO_ROOT,
             encoding: 'utf8',
@@ -30,7 +30,7 @@ test('pnpm Tauri wrapper builds clean frontend assets', async () => {
     await access(path.join(distDir, 'lib.optional.bundle.js'));
 });
 
-test('frontend build hook honors the explicit portable skip request', () => {
+test('frontend build hook can reuse the bundle for a subsequent mobile build', () => {
     const hookPath = path.join(REPO_ROOT, 'scripts/tauri-before-build.mjs');
     const result = spawnSync(process.execPath, [hookPath], {
         cwd: REPO_ROOT,

@@ -221,7 +221,7 @@ function streamReply() {
     });
 }
 installWebHost({
-    identity: { platform: 'windows', kind: 'desktop' },
+    identity: { platform: 'android', kind: 'mobile' },
     backend: { handle(request) {
         const characters = handleCharacters(request);
         if (characters) return characters;
@@ -508,17 +508,9 @@ async function openFrontend({ allocations = false } = {}) {
     const server = await serve();
     // Animations, including smooth scrolling, would make frame counts follow elapsed time instead of work. The page
     // also asks for reduced motion, below.
-    const args = ['--disable-smooth-scrolling'];
+    const args = ['--disable-smooth-scrolling', '--font-render-hinting=none', '--deterministic-mode'];
     // Background compilation would let machine speed decide which allocations optimized code removes.
     if (allocations) args.push('--js-flags=--single-threaded');
-    // On Linux, headless Chromium hints web fonts in full by default and rounds their glyph advances to whole
-    // pixels, so text wraps differently from macOS; without hinting the advances are the unrounded ones.
-    if (process.platform === 'linux') args.push('--font-render-hinting=none');
-    // On Linux the harness also issues every frame, which headless Chromium on macOS cannot do. Outside steps a
-    // frame comes every 16 ms, as on the engine's own clock; during a step only once the page is quiet, so real
-    // time never decides whether work lands before or after a frame.
-    const harnessFrames = process.platform === 'linux';
-    if (harnessFrames) args.push('--deterministic-mode');
     const browser = await chromium.launch({ args });
     // The page takes its language and time zone from the machine otherwise, and the UI translates and formats
     // dates by them.
@@ -531,7 +523,7 @@ async function openFrontend({ allocations = false } = {}) {
     /** Issues one frame; resolves whether it drew anything. */
     const issueFrame = () => (frameQueue = frameQueue.then(async () =>
         (await cdp.send('HeadlessExperimental.beginFrame', { interval: 1000 / 60 })).hasDamage));
-    const realTimeFrames = harnessFrames && (async () => {
+    const realTimeFrames = (async () => {
         while (open) {
             if (!measuring) await issueFrame();
             await new Promise(resolve => setTimeout(resolve, 16));
@@ -584,7 +576,7 @@ async function openFrontend({ allocations = false } = {}) {
             last = now;
             if (idle >= 50 && await page.evaluate(() => globalThis.__perfPage.hasPendingCallbacks())) {
                 idle = 0;
-                if (harnessFrames) await issueFrame();
+                await issueFrame();
             }
         }
         return worked;
@@ -613,7 +605,7 @@ async function openFrontend({ allocations = false } = {}) {
                 drawn = true;
                 continue;
             }
-            if (!harnessFrames || !(drawn || worked)) return;
+            if (!(drawn || worked)) return;
             if (++frames > 1000) throw new Error('Frames keep drawing');
             drawn = await issueFrame();
         }
@@ -621,7 +613,6 @@ async function openFrontend({ allocations = false } = {}) {
 
     /** One frame between inputs, as a typist's keys render one by one; harness frames come once the page is quiet. */
     async function frame() {
-        if (!harnessFrames) return page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve))));
         await quiet();
         await issueFrame();
     }

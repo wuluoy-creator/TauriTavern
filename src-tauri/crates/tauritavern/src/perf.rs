@@ -74,6 +74,7 @@ fn replayed(call: &Call) -> bool {
                 | "close_generation_stream"
                 | "get_generation_notification_state"
                 | "get_notification_permission_state"
+                | "get_window_snapshot"
         )
 }
 

@@ -1,7 +1,10 @@
+#[cfg(mobile)]
 use std::sync::Arc;
 
+#[cfg(mobile)]
 use tauri::{AppHandle, Emitter, Manager};
 
+#[cfg(mobile)]
 use crate::infrastructure::paths::RuntimePaths;
 
 pub mod backend_errors;
@@ -10,6 +13,7 @@ mod composition;
 #[cfg(test)]
 mod contract_tests;
 pub mod dev_observability;
+#[cfg(mobile)]
 pub(crate) mod host;
 mod safe_mode;
 mod startup_profile;
@@ -22,6 +26,7 @@ pub(crate) use startup_profile::StartupProfile;
 pub(crate) use state::AppServices;
 pub use state::AppState;
 
+#[cfg(mobile)]
 pub fn spawn_initialization(
     app_handle: AppHandle,
     runtime_paths: RuntimePaths,
@@ -85,6 +90,7 @@ pub fn spawn_initialization(
     });
 }
 
+#[cfg(mobile)]
 async fn initialize_app_state(
     app_handle: &AppHandle,
     runtime_paths: RuntimePaths,

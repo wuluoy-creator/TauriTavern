@@ -13,15 +13,11 @@ pub(super) async fn pick(
     kind: PickKind,
     multiple: bool,
 ) -> Result<Option<Vec<PickedFile>>, DomainError> {
-    #[cfg(target_os = "android")]
-    let filters = kind.mime_types();
-    #[cfg(target_env = "ohos")]
-    let filters = kind.extensions();
     let dialog = window
         .dialog()
         .file()
         .set_file_access_mode(FileAccessMode::Scoped)
-        .add_filter("Files", filters);
+        .add_filter("Files", kind.mime_types());
     let Some(files) = pick_dialog(dialog, multiple).await? else {
         return Ok(None);
     };
@@ -32,16 +28,7 @@ pub(super) async fn pick(
                 "Native picker did not return a file URI".into(),
             ));
         };
-        #[cfg(target_os = "android")]
         let name = display_name(window.app_handle(), uri.as_str()).await?;
-        #[cfg(target_env = "ohos")]
-        let name =
-            percent_encoding::percent_decode_str(uri.path().rsplit('/').next().unwrap_or_default())
-                .decode_utf8()
-                .map_err(|error| {
-                    DomainError::InvalidData(format!("Invalid selected file name: {error}"))
-                })?
-                .into_owned();
         picked.push(PickedFile {
             name,
             source: PickedSource::ContentUri(uri.to_string()),
@@ -109,12 +96,10 @@ pub(super) async fn deliver(
     Ok(Delivery::Delivered)
 }
 
-#[cfg(target_os = "android")]
 struct ContentUriPlugin<R: tauri::Runtime> {
     handle: Result<tauri::plugin::PluginHandle<R>, String>,
 }
 
-#[cfg(target_os = "android")]
 fn plugin_handle(app: &AppHandle) -> Result<&tauri::plugin::PluginHandle<tauri::Wry>, DomainError> {
     app.state::<ContentUriPlugin<tauri::Wry>>()
         .inner()
@@ -125,7 +110,6 @@ fn plugin_handle(app: &AppHandle) -> Result<&tauri::plugin::PluginHandle<tauri::
         })
 }
 
-#[cfg(target_os = "android")]
 async fn display_name(app: &AppHandle, uri: &str) -> Result<String, DomainError> {
     #[derive(serde::Deserialize)]
     struct DisplayName {
@@ -142,7 +126,6 @@ async fn display_name(app: &AppHandle, uri: &str) -> Result<String, DomainError>
 }
 
 /// The content URI behind share `id`; the activity hands each share out once.
-#[cfg(target_os = "android")]
 pub async fn take_shared_uri(app: &AppHandle, id: &str) -> Result<String, DomainError> {
     #[derive(serde::Deserialize)]
     struct SharedUri {
@@ -156,7 +139,6 @@ pub async fn take_shared_uri(app: &AppHandle, id: &str) -> Result<String, Domain
         .map_err(|error| DomainError::InvalidData(format!("Shared file is unavailable: {error}")))
 }
 
-#[cfg(target_os = "android")]
 pub fn plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("content-uri")
         .setup(|app, api| {

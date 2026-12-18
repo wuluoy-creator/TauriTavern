@@ -1,16 +1,25 @@
 use std::sync::Arc;
 
-use tauri::{State, WebviewWindow};
+use tauri::State;
+#[cfg(mobile)]
+use tauri::WebviewWindow;
 
 use crate::app::dev_observability::DevObservabilityHub;
+#[cfg(mobile)]
 use crate::platform::file_transfer;
+#[cfg(mobile)]
 use crate::presentation::commands::bridge::{VersionInfo, get_client_version};
+#[cfg(mobile)]
 use crate::presentation::commands::file_transfer_commands::DeliveryResult;
 use crate::presentation::commands::helpers::log_command;
 use crate::presentation::errors::CommandError;
 use tt_application::dto::dev_observability_dto::{
-    BackendLogEntryDto, DevBundleVersionDto, FrontendLogEntryDto, FrontendLogEntrySnapshotDto,
-    LlmApiLogIndexEntryDto, LlmApiLogPreviewDto, LlmApiLogRawDto, LlmApiLogViewDto,
+    BackendLogEntryDto, FrontendLogEntryDto, LlmApiLogIndexEntryDto, LlmApiLogPreviewDto,
+    LlmApiLogRawDto, LlmApiLogViewDto,
+};
+#[cfg(mobile)]
+use tt_application::dto::dev_observability_dto::{
+    DevBundleVersionDto, FrontendLogEntrySnapshotDto,
 };
 
 #[tauri::command]
@@ -117,6 +126,7 @@ pub async fn devlog_get_llm_api_log_raw(
         .map_err(CommandError::from)
 }
 
+#[cfg(mobile)]
 #[tauri::command]
 pub async fn devlog_export_bundle(
     window: WebviewWindow,
@@ -141,6 +151,7 @@ pub async fn devlog_export_bundle(
         .into())
 }
 
+#[cfg(mobile)]
 fn dev_bundle_version_dto(version: VersionInfo) -> DevBundleVersionDto {
     DevBundleVersionDto {
         agent: version.agent,

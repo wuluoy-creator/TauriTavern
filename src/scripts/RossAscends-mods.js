@@ -1,6 +1,5 @@
-import { isMobileHost } from './util/host-identity.js';
 import { DOMPurify, Bowser } from '../lib.js';
-import { ChatInputFocusIntent, focusChatInput } from './chat-input-focus.js';
+import { focusChatInput } from './chat-input-focus.js';
 import { installChatInputFullscreenEditor } from './chat-input-fullscreen-editor.js';
 
 import {
@@ -919,7 +918,6 @@ export function initRossMods() {
         sendTextArea,
         sendMessage: sendTextareaMessage,
         canSubmitGuidance: canSubmitAgentGuidance,
-        isMobileHost,
     });
 
     restoreUserInput();
@@ -1076,12 +1074,12 @@ export function initRossMods() {
             const reasoningMesDone = $('.mes_reasoning_edit_done:visible');
             if (editMesDone.length > 0) {
                 console.debug('Accepting edits with Ctrl+Enter');
-                focusChatInput(ChatInputFocusIntent.EDITING);
+                focusChatInput();
                 editMesDone.trigger('click');
                 return;
             } else if (reasoningMesDone.length > 0) {
                 console.debug('Accepting edits with Ctrl+Enter');
-                focusChatInput(ChatInputFocusIntent.EDITING);
+                focusChatInput();
                 reasoningMesDone.trigger('click');
                 return;
             }

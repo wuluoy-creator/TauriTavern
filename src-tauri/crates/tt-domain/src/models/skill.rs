@@ -230,13 +230,6 @@ pub enum SkillImportInput {
         #[serde(default)]
         source: Value,
     },
-    Directory {
-        path: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        skill_root: Option<String>,
-        #[serde(default)]
-        source: Value,
-    },
     ArchiveFile {
         path: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]

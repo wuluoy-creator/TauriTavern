@@ -1094,12 +1094,6 @@ type TauriTavernSkillImportInput =
         source?: unknown;
     }
     | {
-        kind: 'directory';
-        path: string;
-        skillRoot?: string;
-        source?: unknown;
-    }
-    | {
         kind: 'archiveFile';
         path: string;
         skillRoot?: string;
@@ -1171,8 +1165,6 @@ type TauriTavernSkillApi = {
     listFiles: (options: { scope?: TauriTavernSkillScope; name: string }) => Promise<TauriTavernSkillFileRef[]>;
     pickImportArchive: () => Promise<TauriTavernSkillImportInput | null>;
     pickImportArchives: () => Promise<TauriTavernSkillImportInput[] | null>;
-    pickImportDirectories: () => Promise<TauriTavernSkillImportInput[] | null>;
-    isDirectoryImportAvailable: () => boolean;
     discoverImports: (options: { input: TauriTavernSkillImportInput }) => Promise<TauriTavernSkillImportInput[]>;
     discardPickedImport: (input?: TauriTavernSkillImportInput | null) => Promise<void>;
     downloadImport: (options: { url: string }) => Promise<TauriTavernSkillImportInput>;
@@ -1448,7 +1440,7 @@ type TauriTavernHostApi = {
 };
 
 type TauriTavernHostAbi = {
-    abiVersion: 2;
+    abiVersion: 3;
     traceHeader: string;
     ready: Promise<void> | null;
     invoke: TauriTavernHostInvokeApi;

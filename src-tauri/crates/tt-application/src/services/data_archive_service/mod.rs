@@ -61,15 +61,9 @@ impl DataArchiveService {
         }
     }
 
-    pub fn start_import(
-        &self,
-        archive_path: &Path,
-        archive_is_temporary: bool,
-    ) -> Result<String, DomainError> {
+    pub fn start_import(&self, archive_path: &Path) -> Result<String, DomainError> {
         let job_id = Uuid::new_v4().simple().to_string();
-        let request =
-            self.files
-                .prepare_import_archive(archive_path, archive_is_temporary, &job_id)?;
+        let request = self.files.prepare_import_archive(archive_path, &job_id)?;
         let workspace_root = request.workspace_root.clone();
         let data_root = request.data_root.clone();
         let job = Arc::new(DataArchiveJobHandle::new(&job_id, DATA_ARCHIVE_KIND_IMPORT));

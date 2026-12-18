@@ -1,41 +1,40 @@
 use tauri::AppHandle;
 use tt_domain::errors::DomainError;
 
+#[cfg(target_os = "android")]
 pub(crate) async fn set_lan_discovery_enabled(
     app_handle: &AppHandle,
     enabled: bool,
 ) -> Result<(), DomainError> {
-    #[cfg(target_os = "android")]
-    {
-        use tauri::Manager;
+    use tauri::Manager;
 
-        let platform = app_handle
-            .try_state::<AndroidLanDiscovery<tauri::Wry>>()
-            .ok_or_else(|| {
-                DomainError::InternalError(
-                    "Android LAN discovery plugin is unavailable".to_string(),
-                )
-            })?;
-        let handle = platform.handle.as_ref().map_err(|error| {
-            DomainError::InternalError(format!(
-                "Android LAN discovery plugin is unavailable: {error}"
-            ))
+    let platform = app_handle
+        .try_state::<AndroidLanDiscovery<tauri::Wry>>()
+        .ok_or_else(|| {
+            DomainError::InternalError("Android LAN discovery plugin is unavailable".to_string())
         })?;
-        handle
-            .run_mobile_plugin_async::<()>("setEnabled", serde_json::json!({ "enabled": enabled }))
-            .await
-            .map_err(|error| {
-                DomainError::InternalError(format!(
-                    "Failed to change Android LAN discovery multicast access: {error}"
-                ))
-            })
-    }
+    let handle = platform.handle.as_ref().map_err(|error| {
+        DomainError::InternalError(format!(
+            "Android LAN discovery plugin is unavailable: {error}"
+        ))
+    })?;
+    handle
+        .run_mobile_plugin_async::<()>("setEnabled", serde_json::json!({ "enabled": enabled }))
+        .await
+        .map_err(|error| {
+            DomainError::InternalError(format!(
+                "Failed to change Android LAN discovery multicast access: {error}"
+            ))
+        })
+}
 
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = (app_handle, enabled);
-        Ok(())
-    }
+#[cfg(target_os = "ios")]
+pub(crate) async fn set_lan_discovery_enabled(
+    _app_handle: &AppHandle,
+    _enabled: bool,
+) -> Result<(), DomainError> {
+    // Bonjour owns multicast on iOS and does not need a host-managed lock.
+    Ok(())
 }
 
 #[cfg(target_os = "android")]

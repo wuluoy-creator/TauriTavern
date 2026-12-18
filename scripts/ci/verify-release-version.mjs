@@ -29,20 +29,17 @@ const packageJsonPath = 'package.json';
 const tauriConfigPath = 'src-tauri/crates/tauritavern/tauri.conf.json';
 const cargoManifestPath = 'src-tauri/crates/tauritavern/Cargo.toml';
 const cargoLockPath = 'src-tauri/Cargo.lock';
-const nixPackagePath = 'nix/package.nix';
 
 const [
     packageJsonSource,
     tauriConfigSource,
     cargoManifestSource,
     cargoLockSource,
-    nixPackageSource,
 ] = await Promise.all([
     read(packageJsonPath),
     read(tauriConfigPath),
     read(cargoManifestPath),
     read(cargoLockPath),
-    read(nixPackagePath),
 ]);
 
 const packageJson = JSON.parse(packageJsonSource);
@@ -57,6 +54,5 @@ if (tauriConfig.version !== version) {
 
 expectMatch(cargoManifestPath, cargoManifestSource, /^\[package\]\s+name = "tauritavern"\s+version = "([^"]+)"/m);
 expectMatch(cargoLockPath, cargoLockSource, /\[\[package\]\]\s+name = "tauritavern"\s+version = "([^"]+)"/m);
-expectMatch(nixPackagePath, nixPackageSource, /^\s*version = "([^"]+)";$/m);
 
 process.stdout.write(`${version}\n`);

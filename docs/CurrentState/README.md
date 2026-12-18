@@ -16,7 +16,6 @@
 | [系统 TTS](TTS.md) | Android Web Speech 接入与当前边界 |
 | [同步](Sync.md) | LAN Sync 与 TT-Sync |
 | [文件传输](FileTransfer.md) | 原生选取、交付与暂存 |
-| [数据目录](DataDirectorySelection.md) | 桌面目录选择与迁移 |
 | [原生模型 API](NativeApiFormats.md) | Responses、Claude、Gemini 等格式 |
 | [文本补全](TextCompletion.md) | 自建服务器与云服务的类型、路由、生成与出错呈现 |
 | [AI Horde](Horde.md) | 众包网络的文本生成、路由与轮询 |
@@ -27,8 +26,6 @@
 | [请求查看器](RequestInspector.md) | LLM 请求的记录、结构化视图与发送前预览 |
 | [资源缓存](HostResourceCaching.md) | 资源版本与条件请求 |
 | [更新渠道](UpdateChannels.md) | Stable、Canary 与更新检测 |
-| [Linux 分发](LinuxRepository.md) | APT、RPM 与 Nix |
-| [Windows 分发](WindowsDistribution.md) | WinGet 与安装包 |
 | [MCP](MCP.md) | 服务器、工具目录与模型调用 |
 | [向量 API](VectorApi.md) | 索引、embedding 与查询 |
 | [自有界面](FirstPartyUI.md) | React、TypeScript 与构建流程 |

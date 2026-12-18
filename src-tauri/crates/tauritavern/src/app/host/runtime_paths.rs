@@ -4,17 +4,8 @@
 //! host subsystem reads data/log/resource locations from this one snapshot, so
 //! do not resolve paths again in sibling modules.
 
-#[cfg(desktop)]
-use std::sync::Arc;
-
 use crate::infrastructure::paths::{RuntimePaths, resolve_runtime_paths};
-#[cfg(desktop)]
-use crate::infrastructure::runtime_paths_config_store::FilesystemRuntimePathConfigStore;
 use tauri::Manager;
-#[cfg(desktop)]
-use tt_application::services::runtime_paths_service::{
-    RuntimeModeInfo, RuntimePathsService, RuntimePathsSnapshot,
-};
 
 pub(super) fn install(
     app: &mut tauri::App,
@@ -24,27 +15,5 @@ pub(super) fn install(
     // consumed by commands, resource services, and AppState initialization.
     let runtime_paths = resolve_runtime_paths(app_handle)?;
     app.manage(runtime_paths.clone());
-
-    #[cfg(desktop)]
-    // Desktop exposes data-root migration controls through a small managed
-    // service. Mobile uses the platform sandbox path directly and has no runtime
-    // data-root switcher.
-    app.manage(Arc::new(RuntimePathsService::new(
-        runtime_paths_snapshot(&runtime_paths),
-        Arc::new(FilesystemRuntimePathConfigStore),
-    )));
-
     Ok(runtime_paths)
-}
-
-#[cfg(desktop)]
-fn runtime_paths_snapshot(runtime_paths: &RuntimePaths) -> RuntimePathsSnapshot {
-    RuntimePathsSnapshot {
-        mode: match runtime_paths.mode {
-            crate::infrastructure::paths::RuntimeMode::Standard => RuntimeModeInfo::Standard,
-            crate::infrastructure::paths::RuntimeMode::Portable => RuntimeModeInfo::Portable,
-        },
-        app_root: runtime_paths.app_root.clone(),
-        data_root: runtime_paths.data_root.clone(),
-    }
 }

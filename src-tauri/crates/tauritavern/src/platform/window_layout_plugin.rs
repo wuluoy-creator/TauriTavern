@@ -1,4 +1,4 @@
-//! Plugin transport shared by Android and OpenHarmony window owners.
+//! Android window layout bridge.
 use base64::Engine;
 use tauri::plugin::mobile::PluginInvokeError;
 use tauri::{AppHandle, Manager};
@@ -13,11 +13,8 @@ struct WindowLayoutPlugin<R: tauri::Runtime>(tauri::plugin::PluginHandle<R>);
 pub fn plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("window-layout")
         .setup(|app, api| {
-            #[cfg(target_os = "android")]
             let handle =
                 api.register_android_plugin("com.tauritavern.client", "WindowLayoutPlugin")?;
-            #[cfg(target_env = "ohos")]
-            let handle = api.register_ohos_plugin()?;
             app.manage(WindowLayoutPlugin(handle));
             Ok(())
         })

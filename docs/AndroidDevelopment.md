@@ -54,8 +54,8 @@ https://v2.tauri.app/develop/resources/#android
 
 平台策略：
 
-- Android 与 OpenHarmony：`build.rs` 发出 `embedded_resources`，只读嵌入映射；`tauri.android.conf.json` 与 `tauri.ohos.conf.json` 因此把 `bundle.resources` 置空，安装包不再复制一份资源；
-- 其他平台：走 `BaseDirectory::Resource` + fs 访问；portable 构建在磁盘未命中时回退到嵌入映射。
+- Android：`build.rs` 发出 `embedded_resources`，只读嵌入映射；`tauri.android.conf.json` 将 `bundle.resources` 置空，APK 不再复制一份资源。
+- iOS：通过 `BaseDirectory::Resource` 读取 bundle 内资源。
 
 #### C. 前后端模板读取解耦
 
@@ -63,7 +63,7 @@ https://v2.tauri.app/develop/resources/#android
   文件：`src-tauri/crates/tauritavern/src/presentation/commands/bridge.rs`
 - 内置模板通过 `invoke('read_frontend_template')` 读取：
   文件：`src/scripts/templates.js`
-- 内置扩展模板只在嵌入映射中，桌面 bundle 不含，所以 `templates.js` 仅在 Android 上用 `read_frontend_extension_template` 读取，其他宿主走 fetch。
+- Android 的内置扩展模板经 `read_frontend_extension_template` 读取，iOS 通过 `fetch` 加载。
 
 #### D. 默认内容初始化改为“资源 -> 真实文件”复制流程
 
@@ -85,12 +85,12 @@ https://v2.tauri.app/develop/resources/#android
 
 统一入口：
 
-- `resolve_app_data_dir(app_handle)`
+- `resolve_runtime_paths(app_handle)`
 
 当前行为：
 
 - Android：优先使用 `app_data_dir`，仅当其落在内部目录（如 `/data/user/0/...`）时，自动回退到从 `document_dir` 推导外部 app data 目录；
-- 其他平台（含 iOS）：回退到标准 `app_data_dir`。
+- iOS：使用标准 `app_data_dir`。
 
 ### 3.3 架构收益
 
@@ -110,7 +110,7 @@ https://v2.tauri.app/develop/resources/#android
 
 ### 4.2 应用初始化与数据根目录
 
-- `src-tauri/crates/tauritavern/src/app.rs` 的 `resolve_data_root` / `resolve_log_root` 已改为依赖 `resolve_app_data_dir`
+- 宿主启动时统一解析应用数据路径，再据此创建数据和日志目录。
 
 ### 4.3 前端接入点
 
@@ -167,7 +167,7 @@ Android AI 生成使用任务级 `dataSync` Foreground Service。Rust 生成运�
 
 ## 7. 插件系统（前端）移动端兼容补丁
 
-以下问题仅在 Android 旧 WebView 上高概率出现，桌面端通常不复现。
+以下问题主要出现在旧版 Android WebView。
 
 ### 7.1 JavaScript 运行时兼容
 
@@ -187,7 +187,7 @@ Android AI 生成使用任务级 `dataSync` Foreground Service。Rust 生成运�
 - 在 Tauri mobile 启动期安装运行时兼容层：
   - 实现：`src/tauri/main/compat/mobile/mobile-runtime-compat.js`
   - 入口：`src/tauri/main/bootstrap.js`（仅移动宿主）
-  - 行为：基础 API 仅在缺失时补齐，且只执行一次；桌面宿主不启用。
+  - 行为：基础 API 仅在缺失时补齐，且只执行一次。
 
 #### Web Clipboard 写入被拒绝
 
@@ -258,8 +258,7 @@ Android WebView 可能暴露 `navigator.clipboard.writeText()`，却在调用时
 
 问题：
 
-- 桌面端嵌入页面的全屏按钮可正常进入全屏；
-- Android 端同一路径报错：`Fullscreen is not supported (TypeError)`。
+- Android WebView 拒绝嵌入页面的全屏请求，报 `Fullscreen is not supported (TypeError)`。
 
 根因：
 
@@ -330,7 +329,7 @@ Android WebView 可能暴露 `navigator.clipboard.writeText()`，却在调用时
 
 ## 10. Android 文件导入与导出
 
-Android 是[文件传输](CurrentState/FileTransfer.md)的一个平台实现，与鸿蒙共用 URI 复制代码。`ContentUriPlugin` 负责查询原文件名。升级 Tauri 或 dialog/fs 插件后，要用 release 构建验收两点：Rust 调用原生插件是否正常；从云盘 provider 选取时，文件名与内容是否正确。
+Android 的[文件传输](CurrentState/FileTransfer.md)使用系统授权的内容 URI。`ContentUriPlugin` 负责查询原文件名。升级 Tauri 或 dialog/fs 插件后，要用 release 构建验收两点：Rust 调用原生插件是否正常；从云盘 provider 选取时，文件名与内容是否正确。
 
 图片长按保存：Android WebView 没有图片上下文菜单，由 `download-bridge.js` 在页面层补上 `<img>` 的 `contextmenu` 默认行为，契约见 [FrontendHostContract §5.7](FrontendHostContract.md)。之所以放在页面层，是因为原生长按菜单会先消费长按，页面和扩展就收不到 `contextmenu`。Chromium 将来如果默认提供图片菜单，这一补充即可删除。
 

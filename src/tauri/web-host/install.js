@@ -28,9 +28,14 @@ import { TAURI_GRACEFUL_EXIT_EVENT } from '../main/services/lifecycle/lifecycle-
  * @typedef {{ load: () => any, save: (value: any) => void }} HostStatePart
  */
 
-/** Install before init.js. Backend and store belong to the embedding Session. @param {WebHostOptions} options */
+/** Install before init.js. Identity selects the emulated mobile host. @param {WebHostOptions} options */
 export function installWebHost({ identity, backend, store }) {
-    Object.defineProperty(window, '__TAURITAVERN_HOST__', { value: Object.freeze({ ...identity }) });
+    const platform = identity?.platform;
+    if (!identity || typeof identity !== 'object' || Array.isArray(identity) || identity.kind !== 'mobile'
+        || (platform !== 'android' && platform !== 'ios')) {
+        throw new TypeError('Web Host identity must select android or ios with kind "mobile"');
+    }
+    Object.defineProperty(window, '__TAURITAVERN_HOST__', { value: Object.freeze({ platform, kind: 'mobile' }) });
     const fetchResource = window.fetch.bind(window);
     /** @type {Promise<any> | undefined} */
     let defaults;
@@ -108,8 +113,6 @@ export function installWebHost({ identity, backend, store }) {
         },
         window: {
             getCurrentWindow: () => ({
-                isFullscreen: async () => false,
-                setFullscreen: async () => unsupported('window.setFullscreen'),
                 // TT closes the window once its graceful-exit flush succeeds.
                 destroy: async () => markExited(),
             }),

@@ -49,26 +49,3 @@ pub(super) fn install(
 
     Ok(())
 }
-
-#[cfg(desktop)]
-pub(super) fn emit_pending_runtime_migration_error(runtime_paths: &RuntimePaths) {
-    // Desktop migration failures should surface as user-visible backend errors.
-    // Mobile has no runtime data-root migration path, so this whole check is
-    // compiled out there.
-    let Ok(Some(config)) =
-        crate::infrastructure::paths::load_runtime_config(&runtime_paths.app_root)
-    else {
-        return;
-    };
-
-    let Some(error) = config.migration_error.as_deref().map(str::trim) else {
-        return;
-    };
-    if config.migration.is_some() && !error.is_empty() {
-        tracing::error!(
-            target: crate::observability_targets::USER_VISIBLE_ERROR,
-            "Data directory migration failed: {}",
-            error
-        );
-    }
-}

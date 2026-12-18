@@ -3,13 +3,13 @@ use std::sync::Arc;
 use tauri::AppHandle;
 use tt_ports::generation_background::GenerationBackgroundRuntime;
 
-pub(crate) fn runtime(_app_handle: &AppHandle) -> Option<Arc<dyn GenerationBackgroundRuntime>> {
+pub(crate) fn runtime(app_handle: &AppHandle) -> Option<Arc<dyn GenerationBackgroundRuntime>> {
     #[cfg(target_os = "android")]
     {
         use tauri::Manager;
 
         let Some(state) =
-            _app_handle.try_state::<Arc<AndroidGenerationBackgroundRuntime<tauri::Wry>>>()
+            app_handle.try_state::<Arc<AndroidGenerationBackgroundRuntime<tauri::Wry>>>()
         else {
             tracing::warn!(
                 "Android generation background plugin is unavailable; generation will continue without background protection"
@@ -23,13 +23,9 @@ pub(crate) fn runtime(_app_handle: &AppHandle) -> Option<Arc<dyn GenerationBackg
     #[cfg(target_os = "ios")]
     {
         Some(Arc::new(IosGenerationBackgroundRuntime::new(
-            _app_handle.clone(),
+            app_handle.clone(),
         )))
     }
-
-    // OHOS has no native generation-background adapter yet.
-    #[cfg(any(desktop, target_env = "ohos"))]
-    None
 }
 
 #[cfg(target_os = "android")]

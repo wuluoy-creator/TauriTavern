@@ -51,7 +51,7 @@
   - 由 `src/init.js` 写入，作为 TT 前端的对外识别标记；内部代码不读取它，新代码使用 `__TAURITAVERN__` 提供的 API。
 - `window.__TAURITAVERN_HOST__ : { platform, kind }`（Project）
   - 宿主身份：宿主在页面脚本运行前写入 TT 页面的 `window`，对象冻结。原生应用中由 Rust 按编译目标生成。
-  - `platform`：`'windows' | 'macos' | 'linux' | 'android' | 'ios' | 'ohos'`；`kind`：`'desktop' | 'mobile'`，与 Rust 的 `desktop` / `mobile` 编译条件同源。
+  - `platform`：`'android' | 'ios'`；`kind` 为 `'mobile'`。
   - 第一方代码只通过 `src/scripts/util/host-identity.js` 读取，见 `docs/FrontendGuide.md` §2.1。
 
 ---
@@ -114,7 +114,7 @@ ESM `/scripts/secrets.js` 的 `writeSecret`、`deleteSecret`、`readSecretState`
 为避免未来继续扩散 `window.__TAURITAVERN_*` 零散符号，宿主层额外提供一个**统一出口**：
 
 - `window.__TAURITAVERN__ : { abiVersion, traceHeader, ready, invoke, assets, api, iosPolicy }`
-  - `abiVersion: 2`：已发布扩展契约发生破坏性语义变化时递增。
+  - `abiVersion: 3`：已发布扩展契约发生破坏性语义变化时递增。
   - `traceHeader: string`：请求追踪 header 名（见 4.4）。
   - `ready: Promise<void> | null`：与 `__TAURITAVERN_MAIN_READY__` 语义一致。
   - `invoke.safeInvoke(...)` / `invoke.flushAll()`：对 `context` invoke 能力的稳定包装。
@@ -379,18 +379,10 @@ TauriTavern 第一方功能在所有平台直接使用同一个原生剪贴板�
 > 目的：保持脚本生态依赖的浏览器内置弹窗语义，用户作出选择后脚本才继续执行。
 
 - 所有平台的 `window.alert/confirm/prompt` 由 WebView 原生实现，保持同步语义。宿主不安装 JS 替代实现：dialog 插件注册时不带它替换 `alert/confirm` 的脚本，因此也不授予 `dialog:allow-message`。
-- iOS/macOS 由 [WKUIDelegate 桥](../src-tauri/crates/tauritavern/src/infrastructure/apple_webview_js_dialogs.rs) 展示；无法展示 UI 时返回 Cancel/默认值并记录错误，不能挂死或 silent noop。
+- iOS 由 [WKUIDelegate 桥](../src-tauri/crates/tauritavern/src/infrastructure/apple_webview_js_dialogs.rs) 展示；无法展示 UI 时返回 Cancel/默认值并记录错误，不能挂死或 silent noop。
 - 若运行环境缺失 `HTMLDialogElement.prototype.showModal`：宿主会安装 `dialog-polyfill` 并覆盖主窗口 + same-origin iframe/window（仅在缺失时启用）
 
 ### 5.4 外链打开与 `window.open()`（Public in practice）
-
-桌面端（Windows/macOS/Linux）：
-
-- `window.open(url, name, features)`：
-  - 若 `features` 指定了 `size/position`（典型 OAuth popup），宿主会在 App 内创建新 WebView 窗口，保持 `window.opener` / `postMessage` 回调语义可用。
-  - 其余外链（`http/https/mailto/tel`）默认使用系统浏览器打开（避免在 App 内打开文档/升级链接）。
-
-移动宿主（`kind: 'mobile'`）：
 
 - `window.open()` 不创建应用内新窗口；对外链（`http/https/mailto/tel`）通过系统浏览器打开，并返回 `null`（等价“弹窗被阻止”的可观察语义）。
 
@@ -398,21 +390,7 @@ TauriTavern 第一方功能在所有平台直接使用同一个原生剪贴板�
 
 - 显式外链打开统一使用 `src/tauri-bridge.js` 的 `openExternalUrl()`；例如 `tauritavern-version` 扩展与自动更新弹窗。
 
-### 5.5 桌面全屏快捷键（Project）
-
-- Windows/macOS/Linux 主窗口使用无修饰键 `F11` 切换原生窗口全屏；按键长按只响应首次 `keydown`。
-- 宿主在主文档及其同源 iframe 中捕获该快捷键；独立 popup、移动端和带修饰键的 `F11` 不属于此契约。
-- 原生窗口状态是唯一真值；全屏不写入 SillyTavern 设置，也不纳入窗口几何持久化。切换失败会记录错误，后续按键仍可重试。
-
-### 5.6 桌面文件拖放（Public in practice）
-
-- Windows/macOS/Linux 主窗口在创建时关闭 Tauri 原生拖放处理，将文件拖放交给 WebView 的 HTML5 `DataTransfer` / `drop`。
-- 由实际落点的前端处理器执行角色卡导入、聊天导入或附件/图库上传；不新增原生文件读取或第二条导入链路。
-- 此入口不再产生 Tauri 原生 `tauri://drag-*` 事件；扩展应使用 DOM 拖放事件。
-- 文件格式校验、导入提示和持久化继续由原有前端/后端导入流程负责；普通文件选择器入口不变。
-- 移动端与独立 popup WebView 的拖放策略不变；主页面内的 HTML 弹窗仍由各自的 DOM 拖放处理器负责。
-
-### 5.7 Android 图片长按保存（Public in practice）
+### 5.5 Android 图片长按保存（Public in practice）
 
 - Android WebView 没有图片上下文菜单。宿主在主文档与同源 iframe 中补上 `<img>` 的 `contextmenu` 默认行为：用户确认后，把这张图片交给系统保存面板，由用户选择保存位置。
 - 与浏览器一致，只有 `preventDefault()` 会取消这一默认行为，`stopPropagation()` 不影响。自行处理图片长按的扩展应在 `contextmenu` 上调用 `preventDefault()`。
@@ -424,7 +402,7 @@ TauriTavern 第一方功能在所有平台直接使用同一个原生剪贴板�
 这些用例是“最小但真实”的兼容回归集（来源：你提供的 `.cache` 样本）：
 
 1. **JS-Slash-Runner**
-   - 能加载、UI 能打开、至少一条命令可执行（iOS/macOS：`confirm/prompt` 与 `<dialog>.showModal()` 不应 silent noop）。
+   - 能加载、UI 能打开、至少一条命令可执行（iOS：`confirm/prompt` 与 `<dialog>.showModal()` 不应 silent noop）。
 2. **database_script**
    - 能注入运行（至少不崩），其 UI/入口可打开。
 3. **V1.72（重型角色卡）**

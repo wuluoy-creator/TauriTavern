@@ -6,7 +6,7 @@ import ts from 'typescript';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const HOST = 'src-tauri/crates/tauritavern/src/';
 const IDENTITY = 'src/scripts/util/host-identity.js';
-const HOST_IDENTITY_OWNERS = new Set([IDENTITY, 'src/tauri/web-host/install.js']);
+const HOST_PLATFORM_OWNERS = new Set([IDENTITY, 'src/tauri/web-host/install.js']);
 const FRONTEND_DOC = 'docs/FrontendGuide.md §2.1（宿主身份）';
 const BACKEND_DOC = 'docs/BackendStructure.md §6.4（平台事实）';
 // These own browser compatibility or diagnostics, not native host identity.
@@ -15,28 +15,12 @@ const BROWSER_READERS = new Set([
     'src/scripts/browser-fixes.js',
     'src/tauri/main/perf/perf-hud.js',
 ]);
-const CATEGORIES = { mobile: ['android', 'ios', 'ohos'], desktop: ['windows', 'macos', 'linux'] };
 const contract = rustTokens(readFileSync(path.join(ROOT, 'src-tauri/crates/tt-contracts/src/host.rs'), 'utf8'));
-const hostEnums = new Map(['HostPlatform', 'HostKind'].map(name => {
-    const start = contract.findIndex((token, index) => token.value === 'enum' && contract[index + 1]?.value === name);
-    const variants = contract.slice(start + 3, closing(contract, start + 2))
-        .filter(token => /^[A-Z]\w*$/u.test(token.value)).map(token => token.value);
-    return [name, new Set(variants)];
-}));
-const platforms = [...hostEnums.get('HostPlatform')].map(name => name.toLowerCase());
-
-function category(values) {
-    const set = new Set(values);
-    return Object.keys(CATEGORIES).find(kind => set.size === CATEGORIES[kind].length
-        && CATEGORIES[kind].every(value => set.has(value)));
-}
-
-// Keep the observed pre-OHOS mobile shortcut explicit. Other platform subsets
-// can share a real native API (for example Android + OHOS Content URI).
-function legacyMobilePair(values) {
-    const set = new Set(values);
-    return set.size === 2 && set.has('android') && set.has('ios');
-}
+const enumStart = contract.findIndex((token, index) => token.value === 'enum' && contract[index + 1]?.value === 'HostPlatform');
+if (enumStart < 0) throw new Error('tt-contracts::host::HostPlatform is missing');
+const variants = new Set(contract.slice(enumStart + 3, closing(contract, enumStart + 2))
+    .filter(token => /^[A-Z]\w*$/u.test(token.value)).map(token => token.value));
+const platforms = [...variants].map(name => name.toLowerCase());
 
 function reporter(file, source) {
     const errors = [];
@@ -106,39 +90,20 @@ function scanFrontend(file, source) {
         }
         return property(node) === 'navigator' && ['window', 'globalThis', 'self'].includes(node.expression.text);
     };
-    const values = (node, seen = new Set()) => {
-        node = unwrap(node);
-        if (ts.isIdentifier(node) && binding(node)?.value && !seen.has(node)) {
-            return values(binding(node).value, new Set([...seen, node]));
-        }
-        if (!ts.isBinaryExpression(node)) return [];
-        if ([ts.SyntaxKind.BarBarToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(node.operatorToken.kind)) {
-            return [...values(node.left, seen), ...values(node.right, seen)];
-        }
-        if (![ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken,
-            ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken].includes(node.operatorToken.kind)) return [];
-        if (isPlatform(node.left) && ts.isStringLiteral(node.right)) return [node.right.text];
-        if (isPlatform(node.right) && ts.isStringLiteral(node.left)) return [node.left.text];
-        return [];
-    };
-    const rejectCategory = (node, literals) => {
-        const kind = category(literals) ?? (legacyMobilePair(literals) ? 'mobile' : null);
-        if (kind) report.add(node.getStart(ast), 'FE-category', `不要用平台列表推断 ${kind}；改用 ${kind === 'mobile' ? 'isMobileHost()' : 'isDesktopHost()'}。阶段性平台排除单独写明。参见 ${FRONTEND_DOC}、${IDENTITY}。`);
-    };
     visit(ast, node => {
         const member = property(node);
-        if (!HOST_IDENTITY_OWNERS.has(file) && ((ts.isIdentifier(node) && node.text === '__TAURITAVERN_HOST__') || member === '__TAURITAVERN_HOST__')) {
+        if (!HOST_PLATFORM_OWNERS.has(file) && ((ts.isIdentifier(node) && node.text === '__TAURITAVERN_HOST__') || member === '__TAURITAVERN_HOST__')) {
             // Property-access identifiers are visited separately.
-            if (!ts.isPropertyAccessExpression(node)) report.add(node.getStart(ast), 'FE-owner', `不要直接读写 __TAURITAVERN_HOST__；从 ${IDENTITY} 导入 hostPlatform()/isMobileHost()/isDesktopHost()。参见 ${FRONTEND_DOC}。`);
+            if (!ts.isPropertyAccessExpression(node)) report.add(node.getStart(ast), 'FE-owner', `不要直接读写 __TAURITAVERN_HOST__；从 ${IDENTITY} 导入 hostPlatform()。参见 ${FRONTEND_DOC}。`);
         }
-        if (!HOST_IDENTITY_OWNERS.has(file) && ts.isCallExpression(node) && property(node.expression) === 'defineProperty'
+        if (!HOST_PLATFORM_OWNERS.has(file) && ts.isCallExpression(node) && property(node.expression) === 'defineProperty'
             && node.arguments[1] && ts.isStringLiteral(node.arguments[1]) && node.arguments[1].text === '__TAURITAVERN_HOST__') {
             report.add(node.getStart(ast), 'FE-owner', `宿主身份由 Rust 或 Web Host 安装；删除本地 defineProperty，读取时使用 ${IDENTITY}。参见 ${FRONTEND_DOC}。`);
         }
         if (!BROWSER_READERS.has(file)) {
             if (member && ['userAgent', 'platform', 'maxTouchPoints', 'userAgentData'].includes(member)
                 && isNavigator(node.expression)) {
-                report.add(node.getStart(ast), 'FE-browser', `不要用 navigator.${member} 推断宿主；宿主类别用 isMobileHost()/isDesktopHost()，具体平台用 hostPlatform()。浏览器兼容/诊断留在已有浏览器边界，参见 ${FRONTEND_DOC}。`);
+                report.add(node.getStart(ast), 'FE-browser', `不要用 navigator.${member} 推断宿主；原生平台用 hostPlatform()。浏览器兼容/诊断留在已有浏览器边界，参见 ${FRONTEND_DOC}。`);
             }
             if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && browserFunctions.has(node.expression.text) && !binding(node.expression)) {
                 report.add(node.getStart(ast), 'FE-browser', `不要用 getParsedUA() 推断宿主；改用 ${IDENTITY}，上游布局的 isMobile() 可保留。参见 ${FRONTEND_DOC}。`);
@@ -156,25 +121,14 @@ function scanFrontend(file, source) {
                 }
             }
         }
-        if (ts.isBinaryExpression(node)) {
-            // Report a combined condition once, at its outermost boolean expression.
-            if (!ts.isBinaryExpression(node.parent)) rejectCategory(node, values(node));
-        }
-        if (ts.isCallExpression(node) && property(node.expression) === 'includes'
-            && node.arguments.length === 1 && isPlatform(node.arguments[0])) {
-            const receiver = unwrap(node.expression.expression);
-            const array = ts.isIdentifier(receiver) ? binding(receiver)?.value : receiver;
-            if (array && ts.isArrayLiteralExpression(array) && array.elements.every(ts.isStringLiteral)) {
-                rejectCategory(node, array.elements.map(element => element.text));
-            }
-        }
         if (ts.isSwitchStatement(node) && isPlatform(node.expression)) {
             const cases = node.caseBlock.clauses.filter(ts.isCaseClause).map(clause => clause.expression.text);
             const fallback = node.caseBlock.clauses.find(ts.isDefaultClause);
             const last = fallback?.statements.at(-1);
             const throws = last && (ts.isThrowStatement(last) || (ts.isBlock(last) && last.statements.length && ts.isThrowStatement(last.statements.at(-1))));
             const missing = platforms.filter(platform => !cases.includes(platform));
-            if (missing.length || !throws) report.add(node.getStart(ast), 'FE-switch', `平台分派必须列全 HostPlatform（缺少：${missing.join(', ') || '无'}），default 直接抛错；单个平台特例用正向判断。参见 ${FRONTEND_DOC}。`);
+            const unexpected = cases.filter(platform => !platforms.includes(platform));
+            if (missing.length || unexpected.length || !throws) report.add(node.getStart(ast), 'FE-switch', `平台分派须与 HostPlatform 一致（缺少：${missing.join(', ') || '无'}；未知：${unexpected.join(', ') || '无'}），default 直接抛错。参见 ${FRONTEND_DOC}。`);
         }
     });
     return report.errors;
@@ -236,8 +190,8 @@ function rustIdentityScopes(tokens) {
         }
         if (tokens[i].value === 'use') {
             for (let j = i + 1; j < tokens.length && tokens[j].value !== ';'; j++) {
-                if (hostEnums.has(tokens[j].value) && tokens[j + 1]?.value === '::' && tokens[j + 2]?.value === '*') {
-                    contexts.push({ kind: 'glob', type: tokens[j].value, ...blocks.at(-1) });
+                if (tokens[j].value === 'HostPlatform' && tokens[j + 1]?.value === '::' && tokens[j + 2]?.value === '*') {
+                    contexts.push({ kind: 'glob', ...blocks.at(-1) });
                 }
             }
         }
@@ -246,7 +200,7 @@ function rustIdentityScopes(tokens) {
 }
 
 function scanRust(file, source) {
-    if (!/target_os|target_env|\bdesktop\b|\bmobile\b|HostPlatform|HostKind|consts|CARGO_CFG_TARGET/u.test(source)) return [];
+    if (!/target_os|target_env|\bmobile\b|HostPlatform|consts|CARGO_CFG_TARGET/u.test(source)) return [];
     const report = reporter(file, source);
     const tokens = rustTokens(source);
     const identityScopes = rustIdentityScopes(tokens);
@@ -259,25 +213,17 @@ function scanRust(file, source) {
             if (tokens[start]?.value !== '(') continue;
             const body = tokens.slice(start + 1, closing(tokens, start));
             const words = body.map(item => item.value);
-            const os = body.flatMap((item, j) => item.value === 'target_os' || item.value === 'target_env' ? [body[j + 2]?.value?.slice(1, -1)] : []);
-            if (!host && words.some(word => ['desktop', 'mobile'].includes(word))) {
-                report.add(token.index, 'RS-host-only', `非 host crate 中 desktop/mobile 恒为假；由 composition root 注入 HostKind 或所需数值，系统 API 可继续用 target_os/target_env。参见 ${BACKEND_DOC}。`);
-            }
-            if (category(os) || legacyMobilePair(os)) report.add(token.index, 'RS-category', `不要组合 Android/iOS 或桌面 OS 推断外壳类别；host 中改用 cfg(mobile)/cfg(desktop)，OHOS 排除需显式写 target_env = "ohos"；非 host 注入 HostKind。参见 ${BACKEND_DOC}。`);
-            if (host && body.some((item, j) => item.value === 'not' && ['mobile', 'desktop'].includes(body[j + 2]?.value))) {
-                report.add(token.index, 'RS-category', `外壳类别用正向 cfg(desktop)/cfg(mobile)，不要取另一类别的反值。参见 ${BACKEND_DOC}。`);
+            if (!host && words.includes('mobile')) {
+                report.add(token.index, 'RS-host-only', `cfg(mobile) 只由 Tauri host 的构建脚本设置。系统 API 的编译门控用 target_os。参见 ${BACKEND_DOC}。`);
             }
             if (runtime && words.some(word => /^(?:target_os|target_env)$/u.test(word))) {
-                report.add(token.index, 'RS-runtime', `运行时平台事实从 platform/identity.rs 的 HOST_IDENTITY 读取，非 host 由 composition root 注入；系统 API 的编译门控用 #[cfg(...)]。参见 ${BACKEND_DOC}。`);
-            }
-            if (body.some((item, j) => item.value === 'target_os' && body[j + 2]?.value === '"ohos"')) {
-                report.add(token.index, 'RS-ohos', `OpenHarmony 的 target_os 是 linux；改用 target_env = "ohos"。参见 ${BACKEND_DOC}。`);
+                report.add(token.index, 'RS-runtime', `运行时平台事实从 platform/identity.rs 的 HOST_PLATFORM 读取，非 host 由 composition root 注入；系统 API 的编译门控用 #[cfg(...)]。参见 ${BACKEND_DOC}。`);
             }
         }
         if ((token.value === 'OS' && tokens[i - 2]?.value === 'consts')
             || (/^"CARGO_CFG_TARGET_(OS|ENV)"$/u.test(token.value) && tokens[i - 1]?.value === '('
                 && (['var', 'var_os'].includes(tokens[i - 2]?.value) || tokens[i - 2]?.value === '!'))) {
-            report.add(token.index, 'RS-owner', `不要另读 OS 构造宿主身份；使用 platform/identity.rs 的 HOST_IDENTITY，非 host 通过参数接收事实。参见 ${BACKEND_DOC}。`);
+            report.add(token.index, 'RS-owner', `不要另读 OS 构造宿主身份；使用 platform/identity.rs 的 HOST_PLATFORM，非 host 通过参数接收事实。参见 ${BACKEND_DOC}。`);
         }
         if (token.value === 'match') {
             let start = i + 1;
@@ -294,16 +240,16 @@ function scanRust(file, source) {
             }
             const contexts = identityScopes.filter(scope => scope.start < i && i < scope.end);
             const selfType = contexts.findLast(scope => scope.kind === 'self')?.type;
-            const globTypes = contexts.filter(scope => scope.kind === 'glob').map(scope => scope.type);
+            const hasGlob = contexts.some(scope => scope.kind === 'glob');
             const matchesHost = patterns.some(pattern => pattern.some((item, index) =>
-                hostEnums.has(item.value)
-                || item.value === 'Self' && hostEnums.has(selfType)
+                item.value === 'HostPlatform'
+                || item.value === 'Self' && selfType === 'HostPlatform'
                 || pattern[index - 1]?.value !== '::' && pattern[index + 1]?.value !== '::'
-                    && globTypes.some(type => hostEnums.get(type).has(item.value))));
-            if (matchesHost || hostEnums.has(selfType) && tokens[i + 1]?.value === 'self') {
+                    && hasGlob && variants.has(item.value)));
+            if (matchesHost || selfType === 'HostPlatform' && tokens[i + 1]?.value === 'self') {
                 for (const pattern of patterns) {
                     const wildcard = pattern.find(item => item.value === '_');
-                    if (wildcard) report.add(wildcard.index, 'RS-match', `HostPlatform/HostKind 分派不要写 _ 通配分支；列全枚举，让编译器发现新增平台遗漏。参见 ${BACKEND_DOC}。`);
+                    if (wildcard) report.add(wildcard.index, 'RS-match', `HostPlatform 分派不要写 _ 通配分支；列全枚举，让编译器发现新增平台遗漏。参见 ${BACKEND_DOC}。`);
                 }
             }
         }

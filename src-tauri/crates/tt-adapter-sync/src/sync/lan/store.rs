@@ -213,7 +213,7 @@ mod tests {
 
     fn test_paired_device(device_id: DeviceId) -> LanSyncPairedDevice {
         LanSyncPairedDevice {
-            platform: Some("linux".to_string()),
+            platform: Some("android".to_string()),
             grant: PeerGrant {
                 device_id,
                 device_name: "Peer".to_string(),
@@ -236,7 +236,7 @@ mod tests {
         let temp = tempfile::tempdir().expect("create temp dir");
         let store = LanPeerStore::new(
             temp.path().to_path_buf(),
-            tt_contracts::host::HostPlatform::Linux,
+            tt_contracts::host::HostPlatform::Android,
         );
         let device_id = test_device_id();
 
@@ -267,7 +267,7 @@ mod tests {
         let temp = tempfile::tempdir().expect("create temp dir");
         let store = LanPeerStore::new(
             temp.path().to_path_buf(),
-            tt_contracts::host::HostPlatform::Linux,
+            tt_contracts::host::HostPlatform::Android,
         );
         let device_id = test_device_id();
 

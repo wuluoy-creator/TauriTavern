@@ -11,7 +11,7 @@ import {
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('desktop streaming preserves the configured FPS', () => {
+test('visible streaming preserves the configured FPS', () => {
     assert.equal(getStreamingRenderInterval({ configuredFps: 30, hidden: false }), 1000 / 30);
     assert.equal(getStreamingRenderInterval({ configuredFps: 5, hidden: false }), 200);
 });

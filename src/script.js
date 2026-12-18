@@ -1,5 +1,5 @@
 import { getPageForItem, initPagination } from './scripts/pagination.js';
-import { hostPlatform, isMobileHost } from './scripts/util/host-identity.js';
+import { hostPlatform } from './scripts/util/host-identity.js';
 import {
     showdown,
     moment,
@@ -55,12 +55,7 @@ import {
 import { getActiveChatSnapshot } from './tauri/main/adapters/st/active-chat-ref.js';
 import { chatCompletionSources, textCompletionTypes } from './tauri/main/adapters/st/host-availability.js';
 import { composeAuthorsNote, extension_prompt_roles, extension_prompt_types, isWorldInfoInjection } from './scripts/extension-prompts.js';
-import {
-    ChatInputFocusIntent,
-    focusChatInput,
-    installChatInputFocusKeeper,
-    installChatInputYield,
-} from './scripts/chat-input-focus.js';
+import { installChatInputBlurOnHide, installChatInputYield } from './scripts/chat-input-focus.js';
 import { getActiveIosPolicyCapabilities } from './scripts/tauritavern/ios-policy.js';
 import { applyIosPolicyUiProjection } from './scripts/tauritavern/ios-policy-ui.js';
 import {
@@ -1591,7 +1586,6 @@ export async function selectCharacterById(id, { switchMenu = true, chatFile } = 
                     toastr.warning(error.message, t`Chat opened, but the character's current chat could not be saved.`);
                 });
             }
-            focusChatInput(ChatInputFocusIntent.NAVIGATION);
         }
     } else {
         //if clicked on character that was already selected
@@ -2374,14 +2368,13 @@ export async function deleteMessage(id, swipeDeletionIndex = undefined, askConfi
 
     refreshActiveSwipeButtons();
 
-    if (ownedFocus && document.activeElement === document.body) focusMessageOrInput(index);
+    if (ownedFocus && document.activeElement === document.body) focusAdjacentMessage(index);
     await eventSource.emit(event_types.MESSAGE_DELETED, chat.length);
 }
 
-function focusMessageOrInput(messageId) {
+function focusAdjacentMessage(messageId) {
     const element = chatSurface.getMessageElement(messageId) ?? chatSurface.getMessageElement(messageId - 1);
-    if (element) element.focus({ preventScroll: true });
-    else focusChatInput(ChatInputFocusIntent.RESTORATION);
+    element?.focus({ preventScroll: true });
 }
 
 export const reloadChatMutex = new SimpleMutex(reloadCurrentChatUnsafe);
@@ -4411,9 +4404,7 @@ function showStopButton() {
 function hideStopButton() {
     // prevent NOOP, because hideStopButton() gets called multiple times
     if ($('#mes_stop').css('display') !== 'none') {
-        const restoreFocus = document.activeElement === document.getElementById('mes_stop');
         $('#mes_stop').css({ 'display': 'none' });
-        if (restoreFocus) focusChatInput(ChatInputFocusIntent.RESTORATION);
         eventSource.emit(event_types.GENERATION_ENDED, chat.length);
     }
 }
@@ -10251,7 +10242,7 @@ export async function setChatHistoryOpen(open) {
     if (open) {
         await displayPastChats();
         if (shadow.style.display === 'block') {
-            (isMobileHost() ? panel : document.getElementById('select_chat_search')).focus();
+            panel.focus();
         }
     } else if (focusInside && chatHistoryOpener?.isConnected) {
         chatHistoryOpener.focus();
@@ -12543,7 +12534,6 @@ export async function doNewChat({ deleteCurrentChat = false } = {}) {
         await getChat({ allowNewChat: true });
         await createOrEditCharacter(new CustomEvent('newChat'));
     }
-    focusChatInput(ChatInputFocusIntent.NAVIGATION);
     if (deleteCurrentChat) {
         await (groupId ? deleteGroupChat(groupId, oldChat) : deleteCharacterChat(avatar, oldChat)).catch(error => {
             console.error('Chat created, but the previous chat could not be deleted:', error);
@@ -13090,7 +13080,7 @@ jQuery(async function () {
 
     $(document).on('click', '.api_loading', () => cancelStatusCheck('Canceled because connecting was manually canceled'));
 
-    installChatInputFocusKeeper();
+    installChatInputBlurOnHide();
     installChatInputYield();
     $('#send_textarea').on('input', syncChatInputState);
     subscribeAgentRunState(syncChatInputState);
@@ -13585,7 +13575,7 @@ jQuery(async function () {
             }
         } finally {
             showSwipeButtons();
-            if (ownedFocus && document.activeElement === document.body) focusMessageOrInput(chat.length - 1);
+            if (ownedFocus && document.activeElement === document.body) focusAdjacentMessage(chat.length - 1);
         }
     });
 

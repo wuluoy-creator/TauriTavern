@@ -148,17 +148,13 @@ function createEditorDialog(sourceTextarea) {
  * @param {HTMLTextAreaElement} deps.sendTextArea
  * @param {() => Promise<void>|void} deps.sendMessage
  * @param {(text: string) => boolean} deps.canSubmitGuidance
- * @param {() => boolean} deps.isMobileHost
  */
-export function installChatInputFullscreenEditor({ sendTextArea, sendMessage, canSubmitGuidance, isMobileHost }) {
+export function installChatInputFullscreenEditor({ sendTextArea, sendMessage, canSubmitGuidance }) {
     if (!(sendTextArea instanceof HTMLTextAreaElement)) {
         throw new Error('sendTextArea must be an HTMLTextAreaElement');
     }
     if (typeof sendMessage !== 'function') {
         throw new Error('sendMessage must be a function');
-    }
-    if (typeof isMobileHost !== 'function') {
-        throw new Error('isMobileHost must be a function');
     }
 
     const inputHost = requireInputHost(sendTextArea);
@@ -182,7 +178,6 @@ export function installChatInputFullscreenEditor({ sendTextArea, sendMessage, ca
     subscribeAgentRunState(() => { if (dialog.open) syncSendAction(); });
 
     let pendingButtonFrame = 0;
-    let pendingSourceFocus = false;
     let closingReason = '';
     let editorMount = null;
 
@@ -217,12 +212,11 @@ export function installChatInputFullscreenEditor({ sendTextArea, sendMessage, ca
         queueButtonVisibilityUpdate();
     };
 
-    const closeEditor = ({ focusSource = false, reason = 'collapse' } = {}) => {
+    const closeEditor = (reason = 'collapse') => {
         if (!dialog.open) {
             return;
         }
 
-        pendingSourceFocus = focusSource;
         closingReason = reason;
         editorMount?.abort();
         dialog.close();
@@ -230,7 +224,7 @@ export function installChatInputFullscreenEditor({ sendTextArea, sendMessage, ca
 
     const sendFromEditor = async () => {
         commitEditorValue();
-        closeEditor({ focusSource: false, reason: 'send' });
+        closeEditor('send');
         await sendMessage();
     };
 
@@ -260,7 +254,7 @@ export function installChatInputFullscreenEditor({ sendTextArea, sendMessage, ca
     });
 
     collapseButton.addEventListener('click', () => {
-        closeEditor({ focusSource: !isMobileHost(), reason: 'collapse' });
+        closeEditor();
     });
 
     sendButton.addEventListener('click', () => {
@@ -282,13 +276,13 @@ export function installChatInputFullscreenEditor({ sendTextArea, sendMessage, ca
         event.stopPropagation();
         if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) {
             event.preventDefault();
-            closeEditor({ focusSource: !isMobileHost(), reason: 'cancel' });
+            closeEditor('cancel');
         }
     });
 
     dialog.addEventListener('cancel', (event) => {
         event.preventDefault();
-        closeEditor({ focusSource: !isMobileHost(), reason: 'cancel' });
+        closeEditor('cancel');
     });
 
     dialog.addEventListener('close', () => {
@@ -300,10 +294,6 @@ export function installChatInputFullscreenEditor({ sendTextArea, sendMessage, ca
         editorMount = null;
 
         closingReason = '';
-        if (pendingSourceFocus) {
-            sendTextArea.focus();
-        }
-        pendingSourceFocus = false;
     });
 
     sendTextArea.addEventListener('input', queueButtonVisibilityUpdate);

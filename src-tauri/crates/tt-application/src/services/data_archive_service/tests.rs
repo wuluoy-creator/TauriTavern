@@ -155,7 +155,6 @@ impl DataArchiveFileGateway for RecordingFiles {
     fn prepare_import_archive(
         &self,
         _archive_path: &Path,
-        _archive_is_temporary: bool,
         _job_id: &str,
     ) -> Result<ImportArchiveExecutionRequest, DomainError> {
         self.import_request
@@ -293,7 +292,7 @@ async fn start_import_runs_executor_initializer_reconciler_and_cleanup() {
     );
 
     let job_id = service
-        .start_import(Path::new("/tmp/source.archive"), true)
+        .start_import(Path::new("/tmp/source.archive"))
         .expect("start import");
 
     let status =
@@ -348,7 +347,7 @@ async fn start_import_with_no_local_mutation_skips_initializer_and_reconciler() 
     );
 
     let job_id = service
-        .start_import(Path::new("/tmp/source.archive"), true)
+        .start_import(Path::new("/tmp/source.archive"))
         .expect("start import");
 
     let status =
@@ -397,7 +396,7 @@ async fn partial_import_failure_initializes_reconciles_and_reports_local_mutatio
     );
 
     let job_id = service
-        .start_import(Path::new("/tmp/source.archive"), true)
+        .start_import(Path::new("/tmp/source.archive"))
         .expect("start import");
 
     let status = wait_for_job_cleanup(&service, &files, &job_id, DATA_ARCHIVE_STATE_FAILED).await;
@@ -443,7 +442,7 @@ async fn partial_import_cancel_initializes_reconciles_and_reports_local_mutation
     );
 
     let job_id = service
-        .start_import(Path::new("/tmp/source.archive"), true)
+        .start_import(Path::new("/tmp/source.archive"))
         .expect("start import");
 
     let status =
@@ -486,7 +485,7 @@ async fn partial_import_failure_reports_reconcile_error() {
     );
 
     let job_id = service
-        .start_import(Path::new("/tmp/source.archive"), true)
+        .start_import(Path::new("/tmp/source.archive"))
         .expect("start import");
 
     let status = wait_for_job_cleanup(&service, &files, &job_id, DATA_ARCHIVE_STATE_FAILED).await;

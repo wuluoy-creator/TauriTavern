@@ -12,7 +12,6 @@ use crate::dns::Ipv4First;
 
 const KEEPALIVE_IDLE: Duration = Duration::from_secs(15);
 const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(30);
-// Windows fixes the probe count at 10, so the interval alone sets the limit there.
 const KEEPALIVE_PROBES: u32 = 10;
 
 #[cfg(target_os = "android")]
@@ -43,7 +42,7 @@ macro_rules! with_transport_rules {
             .http2_keep_alive_timeout(KEEPALIVE_INTERVAL * KEEPALIVE_PROBES)
             // hyper counts an unpooled connection as idle once its response headers arrive.
             .http2_keep_alive_while_idle(true);
-        #[cfg(any(target_os = "android", target_os = "linux"))]
+        #[cfg(target_os = "android")]
         let builder = builder.tcp_user_timeout(KEEPALIVE_INTERVAL * KEEPALIVE_PROBES);
         #[cfg(target_os = "android")]
         let builder = builder.use_preconfigured_tls(android_tls_config());

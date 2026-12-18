@@ -2,8 +2,6 @@
 
 TauriTavern 只维护 `stable` 与 `canary` 两个更新渠道。更新功能只负责检测和引导下载，不在应用内安装更新。
 
-Linux 系统软件源默认使用 `stable`，并提供独立的 `canary` 套件。APT/DNF/Zypper 根据系统的软件包数据库安装更新，与应用内 Stable/Canary 偏好相互独立；软件源地址、签名身份和安装方式见 `docs/CurrentState/LinuxRepository.md`。
-
 ## 身份与默认渠道
 
 - 面向用户：Stable 显示版本号；Canary 显示中国标准日期，例如 `Canary Release 2026.06.14`。
@@ -24,15 +22,13 @@ Canary Release 必须是 prerelease；Stable latest 不能是 prerelease。返�
 
 ## Canary 发布链路
 
-Windows 与 macOS 的 Stable、Canary debug 包均启用 Tauri Pilot；常规 release 构建默认不启用。
-
-`.github/workflows/canary-release.yml` 从 `dev` 的同一提交构建桌面端与移动端，必需产物校验通过后才更新固定的 `Canary` Release 和 tag。实验性的鸿蒙 HAP 在 Stable 与 Canary 中都是可选产物：鸿蒙构建失败时照常发布其他平台，只缺少该 HAP，失败体现在本次运行的鸿蒙 job 上。Stable 与 Canary 共用面向用户的产物命名契约：
+`.github/workflows/canary-release.yml` 从 `dev` 的同一提交构建 Android、iOS 和 Web 前端归档，产物校验通过后才更新固定的 `Canary` Release 和 tag。Stable 与 Canary 共用移动应用的产物命名契约：
 
 ```text
 TauriTavern-<release-id>-<platform>-<arch>[-<variant>][.<ext>]
 ```
 
-Stable 的 `release-id` 是版本号；Canary 使用 `<YYYYMMDD>-canary`，日期以 `Asia/Shanghai` 计算。平台统一使用 `windows`、`macos`、`linux`、`android`、`ios`、`ohos`，桌面架构统一使用 `x64` / `arm64`，Android 与鸿蒙使用标准 ABI 名称。扩展名已经能区分包格式时不重复添加 kind，只有 `setup`、`portable`、`TestFlight` 等必要变体保留后缀；Linux portable 是无扩展名的原生可执行文件。Release 标题使用 `Canary Release <YYYY.MM.DD>`。tag 最后移动到已发布提交，因此客户端不会先看到尚未完成的构建。
+Stable 的 `release-id` 是版本号；Canary 使用 `<YYYYMMDD>-canary`，日期以 `Asia/Shanghai` 计算。Android 使用 `android-armeabi-v7a.apk` 和 `android-arm64-v8a.apk`；iOS 使用 `ios-arm64.ipa` 和 `ios-arm64-TestFlight.ipa`。Web 前端归档以 `-web.zip` 结尾。Release 标题使用 `Canary Release <YYYY.MM.DD>`。tag 最后移动到已发布提交，因此客户端不会先看到尚未完成的构建。
 
 Release notes 先由 Git 历史生成确定性上下文和回退正文。独立的只读 Codex job 使用 `CANARY_CODEX_API_KEY`、`CANARY_CODEX_RESPONSES_ENDPOINT`、`CANARY_CODEX_MODEL` 与 `CANARY_CODEX_EFFORT` secrets 检查完整提交信息与实际 diff，再通过项目专用 Skill 撰写中英双语正文。Skill 源文件保存在不会被本地 Codex 自动发现的 `.github/codex/skills/`，CI 只把它们复制到 runner 临时 `CODEX_HOME`。Codex 调用失败或输出不符合结构时直接使用确定性正文，不影响构建和发布。
 
@@ -47,7 +43,7 @@ Stable 的专用 IPA 只进入 `TauriTavern Beta Test`，Canary 的专用 IPA �
 ## 维护约束
 
 1. 不要用显示时间判断更新；时间只服务用户认知，提交 SHA 才是 Canary 身份。
-2. 不要让桌面与移动端各自推进 Canary tag；一个 Release 必须对应一个源码提交。
+2. Android、iOS 和 Web 归档属于同一个 Canary Release，对应一个源码提交。
 3. 不要让 AI 决定版本、产物、发布条件或 tag；AI 只能改写已经生成的事实。
 4. 修改渠道 DTO、settings 或 command 时，保持 Rust serde 名称与前端字符串 `stable` / `canary` 一致。
 5. Public TestFlight 始终使用 `ios_external_beta`；不要把 GitHub Release 的完整更新日志直接复制成 `What to Test`。

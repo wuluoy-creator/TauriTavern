@@ -1,6 +1,6 @@
 ---
 name: tt-troubleshooting
-description: Diagnosing problems in TauriTavern and reporting them — error messages, failed or cut-off replies, world info that does not trigger, extensions that fail to load, custom endpoints, sync, the data directory, iOS and mobile limits, and exporting a debug bundle for the developers. Read it when a user reports something broken or unexpected, before guessing at a cause.
+description: Diagnosing problems in TauriTavern and reporting them — error messages, failed or cut-off replies, world info that does not trigger, extensions that fail to load, custom endpoints, sync, Android and iOS limits, and exporting a debug bundle for the developers. Read it when a user reports something broken or unexpected, before guessing at a cause.
 license: AGPL-3.0
 ---
 
@@ -95,11 +95,6 @@ Reproducing a failed reply means generating in the user's chat. If the user has 
 - "Newer wins" depends on the devices' clocks agreeing.
 - After a partial failure, the transferred files stay, and a retry rescans.
 - Reference: `references/CurrentState/Sync.md` in the tt-docs skill.
-
-**Data directory (desktop)**
-- A new data directory must be an existing, empty, absolute path, and it takes effect after a restart.
-- If moving fails, the app keeps using the old directory and says so.
-- Reference: `references/CurrentState/DataDirectorySelection.md` in the tt-docs skill.
 
 ## Report
 

@@ -16,7 +16,7 @@ use tt_domain::json_document::JsonDocument;
 
 static DEFAULT_FILES_MANIFEST: OnceLock<BTreeMap<String, Vec<String>>> = OnceLock::new();
 
-#[cfg(any(embedded_resources, feature = "portable"))]
+#[cfg(embedded_resources)]
 mod embedded_resources {
     include!(concat!(env!("OUT_DIR"), "/embedded_resources.rs"));
 }
@@ -64,21 +64,6 @@ pub fn read_resource_bytes(
         match app_handle.fs().read(&path) {
             Ok(bytes) => Ok(bytes),
             Err(error) => {
-                #[cfg(feature = "portable")]
-                {
-                    if error.kind() == std::io::ErrorKind::NotFound {
-                        if let Some(bytes) = embedded_resources::get_embedded_resource(&normalized)
-                        {
-                            tracing::debug!(
-                                "Resource {:?} not found on disk at {:?}, using embedded fallback",
-                                normalized,
-                                path
-                            );
-                            return Ok(bytes.to_vec());
-                        }
-                    }
-                }
-
                 tracing::error!(
                     "Failed to read resource bytes {:?} (resolved to {:?}): {}",
                     normalized,

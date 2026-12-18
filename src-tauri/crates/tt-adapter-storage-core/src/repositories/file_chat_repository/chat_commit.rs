@@ -23,7 +23,7 @@ fn new_content_hasher() -> Option<Sha256> {
     Some(Sha256::new())
 }
 
-#[cfg(all(not(test), target_arch = "aarch64", not(target_os = "windows")))]
+#[cfg(all(not(test), target_arch = "aarch64"))]
 fn new_content_hasher() -> Option<Sha256> {
     std::arch::is_aarch64_feature_detected!("sha2").then(Sha256::new)
 }
@@ -39,11 +39,7 @@ fn new_content_hasher() -> Option<Sha256> {
 
 #[cfg(all(
     not(test),
-    not(any(
-        all(target_arch = "aarch64", not(target_os = "windows")),
-        target_arch = "x86",
-        target_arch = "x86_64"
-    ))
+    not(any(target_arch = "aarch64", target_arch = "x86", target_arch = "x86_64"))
 ))]
 fn new_content_hasher() -> Option<Sha256> {
     None

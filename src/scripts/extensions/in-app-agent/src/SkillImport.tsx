@@ -28,12 +28,12 @@ export function SkillImport({ actions, profileId, onInstalled, onPendingChange }
             if (!current.disposed) onPendingChange(false);
         }
     }
-    async function pick(directory: boolean) {
+    async function pickArchives() {
         const current = owner.current;
         current.busy = true; setBusy('reading'); setError(null); setNotice(''); onPendingChange(true);
         try {
             current.release = actions.skill.acquireImport();
-            const inputs = directory ? await actions.skill.pickImportDirectories() : await actions.skill.pickImportArchives();
+            const inputs = await actions.skill.pickImportArchives();
             const prepared: Item[] = [];
             for (const input of inputs ?? []) {
                 if (current.disposed) break;
@@ -86,8 +86,7 @@ export function SkillImport({ actions, profileId, onInstalled, onPendingChange }
             }}>{tr('cancel')}</button><button type="button" className="ttia-primary" disabled={busy !== null} onClick={() => { void install(); }}>
                 {busy === 'installing' ? tr('installing') : tr('install')}</button></div>
         </div> : <div className="ttia-actions">
-            <button type="button" disabled={busy !== null} onClick={() => { void pick(false); }}><Icon name="plus" />{busy ? tr('importing') : tr('importZip')}</button>
-            {actions.skill.isDirectoryImportAvailable() && <button type="button" disabled={busy !== null} onClick={() => { void pick(true); }}>{tr('importFolder')}</button>}
+            <button type="button" disabled={busy !== null} onClick={() => { void pickArchives(); }}><Icon name="plus" />{busy ? tr('importing') : tr('importZip')}</button>
         </div>}
         {notice && <p className="ttia-muted" role="status">{notice}</p>}
         {error != null && <ErrorNotice error={error} />}

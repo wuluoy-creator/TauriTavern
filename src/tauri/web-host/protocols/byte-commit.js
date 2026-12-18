@@ -1,10 +1,11 @@
 // @ts-check
 import { BYTE_HEADERS } from '../../main/kernel/byte-protocol.js';
 import { decodeBase64ToBytes } from '../../main/binary-utils.js';
+import { hostPlatform } from '../../../scripts/util/host-identity.js';
 
 /** Byte framing shared by settings and chat commits; each protocol owns its sessions. */
 export function createByteCommits() {
-    const maxFrameBytes = 1024 * 1024;
+    const maxFrameBytes = hostPlatform() === 'android' ? 256 * 1024 : 1024 * 1024;
     /** @type {Map<string, { metadata: any, size: number, chunks: Uint8Array[] }>} */
     const sessions = new Map();
     /** @param {string} id */

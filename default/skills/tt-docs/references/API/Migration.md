@@ -148,7 +148,7 @@ const pages = await handle.history.beforePages(page, { limit: 200, pages: 5 });
 
 ## 移动端性能建议
 
-TauriTavern 运行在桌面和移动端，几条简单规则让你的扩展在低端设备上也流畅：
+以下规则可以降低扩展在移动设备上的运行开销：
 
 - ✅ 用 `findLastMessage` / `searchMessages` 替代 JS 侧遍历
 - ✅ 用 `store.*` 存大数据，不塞消息体

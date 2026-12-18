@@ -55,9 +55,9 @@ iOS 是[文件传输](CurrentState/FileTransfer.md)的一个平台实现：
 
 UIKit 界面在主线程上展示；在 iPad 上，popover 必须指定 sourceView/sourceRect。实现见 `platform/ios_document_picker.rs` 与 `platform/ios_share_sheet.rs`。
 
-## 3. macOS 元数据导致的“布局歧义”问题
+## 3. ZIP 归档元数据
 
-部分 zip（尤其是从 macOS Finder 打包/转发）会携带 `__MACOSX/**` 资源分叉条目；它会在布局探测阶段制造“存在多个候选根”的假象，触发错误：
+部分 ZIP 归档携带 `__MACOSX/**` 资源分叉条目；它会在布局探测阶段制造“存在多个候选根”的假象，触发错误：
 
 - `Invalid data: Archive layout is ambiguous`
 
@@ -80,11 +80,11 @@ UIKit 界面在主线程上展示；在 iPad 上，popover 必须指定 sourceVi
 
 ## 5. iOS 分发 Policy（当前状态）
 
-iOS 外测/内测分发裁剪与能力分级已落地为 iOS-only 的 `ios_policy` 运行时系统（可被导入 `tauritavern-settings.json` 覆盖 profile/能力边界，且 iOS 上 fail-fast、桌面端忽略）。
+iOS 外测/内测分发裁剪与能力分级已落地为 iOS-only 的 `ios_policy` 运行时系统（可被导入 `tauritavern-settings.json` 覆盖 profile/能力边界，iOS 严格校验，Android 忽略）。
 
 - 当前实现快照：`docs/CurrentState/iOSPolicy.md`
 
-## 6. App Icon 外观变体（iOS 18+ / macOS 26+）
+## 6. App Icon 外观变体（iOS 18+）
 
 ### 6.1 现象
 
@@ -131,21 +131,6 @@ xcrun assetutil --info /tmp/tt-appicon/Assets.car
 
 输出应包含 `UIAppearanceDark` 与 `ISAppearanceTintable`。若未来重新运行 `tauri icon`，必须重新生成并保留这三个 appearance 变体。
 
-### 6.4 macOS 26+
-
-macOS 26 会把不规则形状的 `.icns` 缩小放进灰色底板。`src-tauri/crates/tauritavern/icons/AppIcon.icon` 是 Icon Composer 文档：底色与 iOS `Any` 相同，logo 为单一图层，深色、着色与透明外观由系统生成。Tauri 打包时用 `actool`（Xcode 26+）把它编译为 `Assets.car` 并写入 `CFBundleIconName`；`icon.icns` 仍作为 `CFBundleIconFile` 供 macOS 15 及更早版本使用。
-
-Tauri npm CLI 当前会让 `actool` 继承已关闭的 stdin，导致图标编译失败（[上游问题 #15315](https://github.com/tauri-apps/tauri/issues/15315)）。统一入口 `scripts/tauri-app.mjs` 在 macOS 上把 `scripts/macos` 加到子进程 PATH 前端，`actool` 入口用 `xcrun actool "$@" </dev/null` 显式提供空 stdin。升级到包含 [#15991](https://github.com/tauri-apps/tauri/pull/15991) 修复的 CLI 后，删除这个入口和 PATH 设置。
-
-更换 logo 时，用 Icon Composer 打开该文档替换 `Assets/logo.png`（1024px 透明 PNG）。预览各外观：
-
-```sh
-"$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool" \
-  src-tauri/crates/tauritavern/icons/AppIcon.icon \
-  --export-image --output-file /tmp/tt-macos-icon.png \
-  --platform macOS --rendition Dark --width 512 --height 512 --scale 1
-```
-
 ## 7. AI 生成后台执行
 
 iOS 生成的后台租约由 Rust 生成运行时（`GenerationRuntime`）持有，不依赖 WKWebView 的 Promise、Channel 或定时器继续运行。租约在任务开始时带上提示级别（`GenerationNotice`）：请求不是 quiet 时为 `Standard`，quiet 时为 `Quiet`，TauriTavern 设置中关闭“生成通知”时一律为 `Off`。
@@ -167,10 +152,10 @@ iOS 生成的后台租约由 Rust 生成运行时（`GenerationRuntime`）持有
 
 ## 8. LAN Sync Bonjour 发现
 
-LAN 发现通过系统 Bonjour 浏览和注册 `_tauritavern._tcp`。Info.plist 声明 `NSLocalNetworkUsageDescription` 与 `NSBonjourServices`，由用户授予本地网络访问权限；此路径不需要 Multicast Networking entitlement。macOS 使用相同的系统后端与用途声明。
+LAN 发现通过系统 Bonjour 浏览和注册 `_tauritavern._tcp`。Info.plist 声明 `NSLocalNetworkUsageDescription` 与 `NSBonjourServices`，由用户授予本地网络访问权限；此路径不需要 Multicast Networking entitlement。
 
 权限行为以真机签名包验证，后台发现受 iOS 生命周期限制。配置入口见 [Apple host 工程](../src-tauri/crates/tauritavern/gen/apple/project.yml)，功能边界见[同步总览](CurrentState/Sync.md)。
 
 ## 9. Tauri Pilot
 
-`pnpm run ios:dev:pilot` 在模拟器中启动带 Pilot 的 debug 包。模拟器共享 Mac 的文件系统，插件的 socket 位于 `/tmp/tauri-pilot-com.tauritavern.client.sock`，CLI 直接发现，无需转发。桌面开发版与模拟器使用同一路径，先启动的占用，其余实例不启动 Pilot 服务。真机沙箱对 Mac 隐藏 socket，暂不支持；iOS 上没有 `press`，文字输入用 `fill` 或 `type`。
+`pnpm run ios:dev:pilot` 在模拟器中启动带 Pilot 的 debug 包。模拟器共享 Mac 的文件系统，插件的 socket 位于 `/tmp/tauri-pilot-com.tauritavern.client.sock`，CLI 直接发现，无需转发。真机沙箱对 Mac 隐藏 socket，暂不支持；iOS 上没有 `press`，文字输入用 `fill` 或 `type`。

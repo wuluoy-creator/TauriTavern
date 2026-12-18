@@ -3,7 +3,7 @@ use std::path::Path;
 use serde::{Deserialize, de::value::StrDeserializer};
 
 use crate::infrastructure::ios_policy_cache::resolve_effective_raw_policy_sync;
-use crate::platform::identity::HOST_IDENTITY;
+use crate::platform::identity::HOST_PLATFORM;
 use tt_adapter_storage_core::load_tauritavern_settings_blocking;
 use tt_contracts::host::HostPlatform;
 use tt_domain::errors::DomainError;
@@ -29,7 +29,7 @@ impl StartupProfile {
             .chat_backups
             .validate()
             .map_err(|error| DomainError::InvalidData(error.message()))?;
-        let scope = if HOST_IDENTITY.platform == HostPlatform::Ios {
+        let scope = if HOST_PLATFORM == HostPlatform::Ios {
             IosPolicyScope::Ios
         } else {
             IosPolicyScope::Ignored
